@@ -26,7 +26,7 @@ export const RoyalPangath = () => {
       <div 
         onClick={() => setSelectedDish({
           name: "Royal Pangath",
-          kannada: "ಪಾರಮ್ಪರಿಕ ಪಙ್ಕ್ತಿ ಭೋಜನ",
+          kannada: "ಪವಿತ್ರ ಬಾಳೆಯ ಎಲೆ ಭೋಜನ",
           category: "Sacred Banana Leaf Feast (9 Dishes)",
           desc: "The time-honored GSB Konkani wedding banquet spread on a continuous green plantain leaf: hot red boiled rice, golden Dalitoy tempered with hing and ghee, crispy Jeevkadgi Phodi, fiery Batate Song, Tendle Bibbe Upkari, sweet-savory Pineapple Sasam, crunchy Happolu & Vodi, authentic Patrode, fragrant Patholi, and celebration Gajbaje.",
           tag: "The Complete Banquet",
@@ -51,7 +51,7 @@ export const RoyalPangath = () => {
             <div className="space-y-1.5 max-w-2xl">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-amber-400/50 text-[11px] font-bold text-amber-300">
                 <Utensils className="w-3.5 h-3.5 text-amber-400" />
-                <span>Sacred Banana Leaf Banquet (पारम्परिक पङ्क्ति भोजनम्)</span>
+                <span>Sacred Banana Leaf Banquet (ಪವಿತ್ರ ಬಾಳೆಯ ಎಲೆ ಭೋಜನ)</span>
               </div>
               <h3 className="font-playfair text-xl sm:text-2xl lg:text-3xl font-bold text-white drop-shadow-md">
                 The Authentic GSB Konkani Pangath Spread
@@ -75,7 +75,6 @@ export const RoyalPangath = () => {
           <span>🍽️</span>
           <span>Individual 9-Course Delicacies</span>
         </h3>
-        <span className="text-xs text-slate-400 font-mono">Original Watercolor Artworks</span>
       </div>
 
       {/* Feast Dishes Grid with Watercolor Artworks */}

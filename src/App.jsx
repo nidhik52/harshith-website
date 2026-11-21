@@ -36,7 +36,7 @@ function WeddingPortalContent() {
     <div className="min-h-screen bg-[#050e18] text-slate-100 flex flex-col transition-colors duration-500 selection:bg-[#D4AF37] selection:text-slate-950">
       
       {/* Top Header Navbar with Equal Spacing for the 8 Selection Icons */}
-      <Navbar onOpenInviteCard={() => setIsInviteCardOpen(true)} />
+      <Navbar />
 
       {/* Main Content Body */}
       <main className="flex-1 w-full">

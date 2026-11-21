@@ -7,14 +7,13 @@ import {
   Compass, 
   Phone, 
   Gamepad2, 
-  Download, 
   LogOut, 
   ShieldCheck, 
   Eye, 
   BookOpen
 } from "lucide-react";
 
-export const Navbar = ({ onOpenInviteCard }) => {
+export const Navbar = () => {
   const { currentUser, logout, viewMode, setViewMode, weddingDetails } = useWedding();
   const [activeItem, setActiveItem] = useState("our-definition");
 
@@ -130,14 +129,6 @@ export const Navbar = ({ onOpenInviteCard }) => {
 
           {/* Controls Right - Cleanly Centered & Aligned */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              onClick={onOpenInviteCard}
-              className="py-2 px-3 sm:px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-[#D4AF37]/40 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm hover:border-[#D4AF37]"
-            >
-              <Download className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Invitation PNG</span>
-            </button>
-
             {currentUser?.role === "admin" && (
               <button
                 onClick={() => setViewMode(viewMode === "admin" ? "guest" : "admin")}

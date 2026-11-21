@@ -17,8 +17,8 @@ export const WEDDING_DETAILS = {
 
   brideName: "Nidhi",
   brideFamilyTitle: "Khambadkone Family",
-  brideParents: "Sri Ravi K & Smt. Rashmi K",
-  brideGrandparents: "Late Shri Ramakant Khambadkone and Late Smt Vimala Khambadkone",
+  brideParents: "Shri Ravi Khambadkone and Smt. Rashmi Khambadkone",
+  brideGrandparents: "Late Shri Ramakant Khambadkone and Late Smt. Vimala Khambadkone",
   brideRoots: "Dandeli & Western Ghats Heritage",
   brideSideContact: {
     name: "Ananth K (Bride's Coordinator)",
@@ -38,7 +38,7 @@ export const WEDDING_DETAILS = {
 
   weddingDate: "2026-12-13T12:30:00",
   displayDates: "Sunday, 13 December 2026 • 12:30 PM",
-  shloka: "॥ श्री महागणपतये नमः • श्री कुलदेवतायै नमः ॥",
+  shloka: "॥ ಶ್ರೀ ಮಹಾಗಣಪತಯೇ ನಮಃ • ಶ್ರೀ ಕುಲದೇವತಾಯೈ ನಮಃ ॥",
   tagline: "Rooted in tradition, blessed by the sea, united in love.",
   secondaryTagline: "From the Coast to the Ghats, One Beautiful Journey",
   themeName: "Where the Sea Meets the Forest",
@@ -285,31 +285,31 @@ export const INITIAL_EVENTS = [
 export const KONKANI_TRADITIONS = [
   {
     title: "Kanyadaan",
-    sanskrit: "कन्यादानम्",
+    sanskrit: "ಕನ್ಯಾದಾನ",
     desc: "The heartfelt sacred offering where the bride's parents bestow their beloved daughter's hand into the groom's with sacred holy water, tender coconut, and Vedic mantras, seeking Vishnu's blessings.",
     icon: "🥥"
   },
   {
     title: "Mangalasutra Dharane",
-    sanskrit: "माङ्गल्यसूत्रधारणम्",
+    sanskrit: "ಮಾಂಗಲ್ಯಸೂತ್ರ ಧಾರಣೆ",
     desc: "To the resonant beats of the Nadaswaram and showering of akshata pearls, the groom ties the sacred gold mangalsutra with three sacred knots, symbolizing love, duty, and eternal companionship.",
     icon: "📿"
   },
   {
     title: "Saptapadi",
-    sanskrit: "सप्तपदी",
+    sanskrit: "ಸಪ್ತಪದಿ",
     desc: "The seven sacred steps taken hand-in-hand around the sacred Agni. With every step, the couple pledges vows for nourishment, strength, prosperity, joy, lineage, harmony, and eternal lifelong friendship.",
     icon: "🔥"
   },
   {
     title: "Tulsi & Family Blessings",
-    sanskrit: "तुलसी पूजनम्",
+    sanskrit: "ತುಳಸಿ ಪೂಜೆ",
     desc: "The newlywed couple circumambulates the sacred Tulsi plant and touches the feet of parents and grandparents to receive heartfelt blessings for a serene and devoted family life.",
     icon: "🌿"
   },
   {
     title: "Traditional Konkani Wedding Feast",
-    sanskrit: "पारम्परिक पङ्क्ति भोजनम्",
+    sanskrit: "ಪಾರಂಪರಿಕ ಬಾಳೆಯ ಎಲೆ ಭೋಜನ",
     desc: "Served traditionally on fresh green banana leaves in long rows ('Pangath') with pure steaming ghee, hot red rice, fragrant Dalitoy, and an array of coastal sweet delicacies.",
     icon: "🍌"
   }
@@ -460,7 +460,7 @@ export const INITIAL_PHOTOS = [
   {
     id: "ph-2",
     title: "Coastal Sunset at Maravanthe",
-    category: "Pre-wedding",
+    category: "Pre Wedding",
     url: "/marvanthe.jpeg",
     mapUrl: "https://www.google.com/maps/search/?api=1&query=Maravanthe+Beach+Karnataka",
     caption: "Where coastal waves whisper ancient blessings to the horizon"
@@ -468,31 +468,52 @@ export const INITIAL_PHOTOS = [
   {
     id: "ph-3",
     title: "Dandeli Kali River & Misty Jungle",
-    category: "Pre-wedding",
+    category: "Pre Wedding",
     url: "/rafting.jpeg",
     mapUrl: "https://www.google.com/maps/search/?api=1&query=Kali+River+Rapids+Dandeli",
     caption: "Among the evergreen canopies and rushing waters of the Western Ghats"
   },
   {
     id: "ph-4",
-    title: "Traditional Kasavu & Temple Gold Shringara",
-    category: "Engagement ceremony",
-    url: "/kasavu-temple-gold-shringara-watercolor.jpg",
-    caption: "Adorned in royal red Kanjeevaram and sacred golden mundu"
+    title: "Golden Haldi Blessings",
+    category: "Haldi",
+    url: "/haldi-ceremony-watercolor.jpg",
+    caption: "Turmeric, sandalwood, flowers, and the blessings of family"
   },
   {
     id: "ph-5",
     title: "Childhood Smiles & Joyous Memories",
-    category: "Childhood memories",
+    category: "Childhood Memories",
     url: "/childhood-smiles-memories-watercolor.jpg",
     caption: "Growing up surrounded by love, grandparents' stories, and laughter"
   },
   {
     id: "ph-6",
-    title: "Family Gatherings & Elder Blessings",
-    category: "Family moments",
-    url: "/family-gatherings-blessings-watercolor.jpg",
-    caption: "Two families coming together with joy, music, and unconditional love"
+    title: "Phool Muddi Floral Vows",
+    category: "Phool Muddi",
+    url: "/gsb-phoolmuddi-watercolor.jpg",
+    caption: "Traditional betel leaves and fragrant flowers sealing a sacred promise"
+  },
+  {
+    id: "ph-7",
+    title: "Sacred Wedding Muhurtham",
+    category: "Marriage",
+    url: "/gsb-wedding-watercolor.jpg",
+    caption: "Harshith and Nidhi united in a beautiful Konkani wedding ceremony"
+  },
+  {
+    id: "ph-8",
+    title: "Our Happiest Moments",
+    category: "Lovely Memories",
+    url: "/wedding-reception-watercolor.jpg",
+    caption: "Celebrating love, laughter, and cherished moments together"
+  },
+  {
+    id: "ph-9",
+    title: "Traditional Temple Gold Shringara",
+    category: "Lovely Memories",
+    url: "/kasavu-temple-gold-shringara-watercolor.jpg",
+    caption: "Adorned in royal red Kanjeevaram and sacred golden finery"
   }
 ];
 

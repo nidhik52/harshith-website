@@ -68,10 +68,15 @@ export const WeddingProvider = ({ children }) => {
     if (!saved) return INITIAL_EVENTS;
     try {
       const parsed = JSON.parse(saved);
-      return INITIAL_EVENTS.map(initial => {
+      if (!Array.isArray(parsed)) return INITIAL_EVENTS;
+      const mergedDefaults = INITIAL_EVENTS.map(initial => {
         const found = parsed.find(e => e.id === initial.id);
-        return found ? { ...found, ...initial } : initial;
+        return found ? { ...initial, ...found } : initial;
       });
+      const customEvents = parsed.filter(
+        savedEvent => !INITIAL_EVENTS.some(initial => initial.id === savedEvent.id)
+      );
+      return [...mergedDefaults, ...customEvents];
     } catch {
       return INITIAL_EVENTS;
     }
@@ -107,14 +112,37 @@ export const WeddingProvider = ({ children }) => {
     if (!saved) return INITIAL_PHOTOS;
     try {
       const parsed = JSON.parse(saved);
-      return INITIAL_PHOTOS.map(initial => {
+      if (!Array.isArray(parsed)) return INITIAL_PHOTOS;
+      const mergedDefaults = INITIAL_PHOTOS.map(initial => {
         const found = parsed.find(p => p.id === initial.id);
-        return found ? { ...found, ...initial } : initial;
+        return found ? { ...initial, ...found } : initial;
       });
+      const customPhotos = parsed.filter(
+        savedPhoto => !INITIAL_PHOTOS.some(initial => initial.id === savedPhoto.id)
+      );
+      return [...mergedDefaults, ...customPhotos];
     } catch {
       return INITIAL_PHOTOS;
     }
   });
+
+  const setSyncedEvents = (update) => {
+    setEvents((previous) => {
+      const next = typeof update === "function" ? update(previous) : update;
+      localStorage.setItem("wedding_events", JSON.stringify(next));
+      broadcastEvent("EVENTS_UPDATED", next);
+      return next;
+    });
+  };
+
+  const setSyncedPhotos = (update) => {
+    setPhotos((previous) => {
+      const next = typeof update === "function" ? update(previous) : update;
+      localStorage.setItem("wedding_photos", JSON.stringify(next));
+      broadcastEvent("PHOTOS_UPDATED", next);
+      return next;
+    });
+  };
 
   // Navigation & View Mode
   const [viewMode, setViewMode] = useState(() => {
@@ -204,11 +232,24 @@ export const WeddingProvider = ({ children }) => {
       if (event.type === "PLAYERS_UPDATED" && Array.isArray(event.payload)) {
         setPlayers(event.payload);
       }
+      if (event.type === "WEDDING_DETAILS_UPDATED" && event.payload) {
+        setWeddingDetails((previous) => ({
+          ...WEDDING_DETAILS,
+          ...previous,
+          ...event.payload
+        }));
+      }
       if (event.type === "ROUNDS_UPDATED" && Array.isArray(event.payload)) {
         setGameRounds(event.payload);
       }
       if (event.type === "BONUSES_UPDATED" && event.payload) {
         setTeamBonuses(event.payload);
+      }
+      if (event.type === "EVENTS_UPDATED" && Array.isArray(event.payload)) {
+        setEvents(event.payload);
+      }
+      if (event.type === "PHOTOS_UPDATED" && Array.isArray(event.payload)) {
+        setPhotos(event.payload);
       }
     });
     return unsubscribe;
@@ -228,6 +269,20 @@ export const WeddingProvider = ({ children }) => {
   // Switch Theme
   const switchTheme = (themeName) => {
     setActiveTheme(themeName);
+  };
+
+  // Update shared wedding details for admin edits and guest views
+  const updateWeddingDetails = (updates) => {
+    setWeddingDetails((previous) => {
+      const next = {
+        ...WEDDING_DETAILS,
+        ...previous,
+        ...updates
+      };
+      localStorage.setItem("wedding_details_v3", JSON.stringify(next));
+      broadcastEvent("WEDDING_DETAILS_UPDATED", next);
+      return next;
+    });
   };
 
   // Login handler
@@ -511,9 +566,25 @@ export const WeddingProvider = ({ children }) => {
 
   // Event details update action
   const updateEvent = (id, updatedFields) => {
-    setEvents((prev) =>
+    setSyncedEvents((prev) =>
       prev.map((evt) => (evt.id === id ? { ...evt, ...updatedFields } : evt))
     );
+  };
+
+  const addPhoto = (newPhoto) => {
+    const item = {
+      id: "ph-" + Date.now(),
+      title: newPhoto.title.trim(),
+      category: newPhoto.category || "Lovely Memories",
+      url: newPhoto.url.trim(),
+      caption: (newPhoto.caption || "").trim()
+    };
+    setSyncedPhotos((prev) => [item, ...prev]);
+    return item;
+  };
+
+  const deletePhoto = (id) => {
+    setSyncedPhotos((prev) => prev.filter((photo) => photo.id !== id));
   };
 
   // RSVP submission
@@ -557,6 +628,7 @@ export const WeddingProvider = ({ children }) => {
       value={{
         weddingDetails,
         setWeddingDetails,
+        updateWeddingDetails,
         activeTheme,
         switchTheme,
         themeData: THEMES_DATA[activeTheme] || THEMES_DATA.coastal,
@@ -574,6 +646,7 @@ export const WeddingProvider = ({ children }) => {
         awardPlayerPoints,
         awardTeamPoints,
         events,
+        setEvents: setSyncedEvents,
         updateEvent,
         invitees,
         toggleInvited,
@@ -595,6 +668,9 @@ export const WeddingProvider = ({ children }) => {
         rsvps,
         submitRsvp,
         photos,
+        setPhotos: setSyncedPhotos,
+        addPhoto,
+        deletePhoto,
         viewMode,
         setViewMode,
         adminTab,

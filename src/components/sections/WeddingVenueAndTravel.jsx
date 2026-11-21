@@ -1,6 +1,7 @@
 import React from "react";
 import { useWedding } from "../../context/WeddingContext";
 import { LOCATION_LINKS } from "../../data/mockData";
+import weddingVenueImage from "../../../image.png";
 import { 
   MapPin, 
   Car, 
@@ -27,15 +28,10 @@ export const WeddingVenueAndTravel = () => {
         {/* Map Preview & Directions Card */}
         <div className="lg:col-span-7 rounded-3xl overflow-hidden bg-slate-950 border border-slate-800 shadow-xl flex flex-col justify-between">
           <div className="w-full h-72 sm:h-80 relative bg-slate-900">
-            <iframe
-              title="Wedding Venue Map"
-              src={LOCATION_LINKS.weddingHall}
-              width="100%"
-              height="100%"
-              style={{ border: 0 }}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="opacity-80 hover:opacity-100 transition-opacity"
+            <img
+              src={weddingVenueImage}
+              alt="Shri Gopal Krishna Kalamandir wedding venue"
+              className="w-full h-full object-cover opacity-90 hover:opacity-100 transition-opacity"
             />
             <div className="absolute top-3 left-3 bg-slate-950/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-amber-400/40 text-xs text-amber-300 font-semibold shadow-lg">
               📍 Kalamandir, Nagoor (Exact Location)

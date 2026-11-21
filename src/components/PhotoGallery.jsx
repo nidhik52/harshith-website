@@ -10,12 +10,21 @@ export const PhotoGallery = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newPhoto, setNewPhoto] = useState({
     title: "",
-    category: "Pre-wedding",
+    category: "Pre Wedding",
     url: "",
     caption: ""
   });
 
-  const categories = ["all", "Pre-wedding", "Family moments", "Childhood memories", "Engagement ceremony"];
+  const categories = [
+    "all",
+    "Card",
+    "Childhood Memories",
+    "Pre Wedding",
+    "Haldi",
+    "Phool Muddi",
+    "Marriage",
+    "Lovely Memories"
+  ];
 
   const filteredPhotos = selectedCategory === "all"
     ? photos
@@ -27,7 +36,7 @@ export const PhotoGallery = () => {
 
     addPhoto(newPhoto);
     setIsAddModalOpen(false);
-    setNewPhoto({ title: "", category: "Pre-wedding", url: "", caption: "" });
+    setNewPhoto({ title: "", category: "Pre Wedding", url: "", caption: "" });
 
     confetti({
       particleCount: 35,
@@ -41,7 +50,7 @@ export const PhotoGallery = () => {
       {/* Section Header */}
       <div className="text-center max-w-2xl mx-auto">
         <h2 className="font-playfair text-2xl sm:text-3xl font-bold text-white tracking-wide">
-          Visual memories
+          Visual Memories
         </h2>
         <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70"></div>
       </div>
@@ -178,10 +187,13 @@ export const PhotoGallery = () => {
                   onChange={(e) => setNewPhoto({ ...newPhoto, category: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
                 >
-                  <option value="Pre-wedding">Pre-wedding</option>
-                  <option value="Family moments">Family moments</option>
-                  <option value="Childhood memories">Childhood memories</option>
-                  <option value="Engagement ceremony">Engagement ceremony</option>
+                  <option value="Card">Card</option>
+                  <option value="Childhood Memories">Childhood Memories</option>
+                  <option value="Pre Wedding">Pre Wedding</option>
+                  <option value="Haldi">Haldi</option>
+                  <option value="Phool Muddi">Phool Muddi</option>
+                  <option value="Marriage">Marriage</option>
+                  <option value="Lovely Memories">Lovely Memories</option>
                 </select>
               </div>
 
