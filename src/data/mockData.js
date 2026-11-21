@@ -1,5 +1,5 @@
 // Authentic Wedding Data for Harshith & Nidhi
-// Theme: "Where the Sea Meets the Forest"
+// Theme: "Where the River Meets the Sea"
 // Connecting Coastal Karnataka (Groom) with Dandeli Western Ghats (Bride)
 
 export const WEDDING_DETAILS = {
@@ -41,7 +41,7 @@ export const WEDDING_DETAILS = {
   shloka: "॥ ಶ್ರೀ ಮಹಾಗಣಪತಯೇ ನಮಃ • ಶ್ರೀ ಕುಲದೇವತಾಯೈ ನಮಃ ॥",
   tagline: "Rooted in tradition, blessed by the sea, united in love.",
   secondaryTagline: "From the Coast to the Ghats, One Beautiful Journey",
-  themeName: "Where the Sea Meets the Forest",
+  themeName: "Where the River Meets the Sea",
   themeConcept: "A love story connecting the coastal heritage of Karnataka with the lush forests of the Western Ghats.",
   
   city: "Nagoor / Kundapura, Karnataka",

@@ -132,7 +132,7 @@ export const InvitationCardGenerator = ({ isOpen, onClose }) => {
                 <span>🌳</span>
                 <span className="text-[#D4AF37]">+</span>
                 <span className="text-rose-500">❤️</span>
-                <span className="text-amber-200 font-serif ml-1">"Where the Sea Meets the Forest"</span>
+                <span className="text-amber-200 font-serif ml-1">"Where the River Meets the Sea"</span>
               </div>
 
               {/* Personalized Guest Welcome */}

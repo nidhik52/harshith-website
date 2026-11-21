@@ -213,7 +213,7 @@ export const LoginScreen = () => {
 
         {/* Small theme credit */}
         <div className="text-center mt-4 text-[11px] text-slate-400">
-          "Where the Sea Meets the Forest" • Coastal Karnataka to Western Ghats
+          "Where the River Meets the Sea" • Coastal Karnataka to Western Ghats
         </div>
       </div>
     </div>

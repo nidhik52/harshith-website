@@ -114,7 +114,7 @@ export const Navbar = ({ onOpenInviteCard }) => {
                   <span>Nidhi</span>
                 </div>
                 <div className="text-[10px] text-amber-300/90 font-serif tracking-wider">
-                  "Where the Sea Meets the Forest"
+                  "Where the River Meets the Sea"
                 </div>
               </div>
             </a>
