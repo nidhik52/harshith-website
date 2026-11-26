@@ -10,8 +10,8 @@ import {
   Download,
   LogOut, 
   ShieldCheck, 
-  Eye, 
-  BookOpen
+  BookOpen,
+  CheckCircle2
 } from "lucide-react";
 
 export const Navbar = ({ onOpenInviteCard }) => {
@@ -68,6 +68,13 @@ export const Navbar = ({ onOpenInviteCard }) => {
       icon: Gamepad2,
       href: "#fun-and-joy",
       scope: "Games & Live Stream"
+    },
+    {
+      id: "rsvp",
+      label: "RSVP",
+      icon: CheckCircle2,
+      href: "#rsvp",
+      scope: "Confirm your attendance"
     }
   ];
 
@@ -137,29 +144,6 @@ export const Navbar = ({ onOpenInviteCard }) => {
               <Download className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden sm:inline">Invitation PNG</span>
             </button>
-            {currentUser?.role === "admin" && (
-              <button
-                onClick={() => setViewMode(viewMode === "admin" ? "guest" : "admin")}
-                className={`py-2 px-3 sm:px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm transition-all ${
-                  viewMode === "admin"
-                    ? "bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] hover:brightness-110 text-white border-amber-400/60 shadow-md"
-                    : "bg-gradient-to-r from-blue-900/70 to-indigo-900/70 hover:opacity-90 border-blue-500/50 text-cyan-200"
-                }`}
-              >
-                {viewMode === "admin" ? (
-                  <>
-                    <Eye className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Guest View</span>
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Admin Suite</span>
-                  </>
-                )}
-              </button>
-            )}
-
             <div className="flex items-center gap-2 sm:gap-2.5 pl-2 sm:pl-3 border-l border-slate-800">
               <div className="hidden md:flex flex-col text-right">
                 <span className="text-[11px] text-white font-medium leading-tight">

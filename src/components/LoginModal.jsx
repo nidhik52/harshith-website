@@ -4,11 +4,12 @@ import { ShieldCheck, Lock, User, X, Sparkles, KeyRound, CheckCircle2 } from "lu
 import confetti from "canvas-confetti";
 
 export const LoginModal = ({ isOpen, onClose }) => {
-  const { login, users } = useWedding();
+  const { login } = useWedding();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedRole, setSelectedRole] = useState(null);
 
   if (!isOpen) return null;
 
@@ -33,9 +34,8 @@ export const LoginModal = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleQuickFill = (userItem) => {
-    setUsername(userItem.username);
-    setPassword(userItem.password);
+  const handleRoleSelect = (role) => {
+    setSelectedRole(role);
     setError("");
   };
 
@@ -75,37 +75,47 @@ export const LoginModal = ({ isOpen, onClose }) => {
                 <Sparkles className="w-3 h-3 text-amber-400" />
                 <span>Quick Access Logins:</span>
               </span>
-              <span className="text-[10px] text-blue-400/80">Click to autofill</span>
+              <span className="text-[10px] text-blue-400/80">Select a role, then enter credentials</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => handleQuickFill(users[0])}
-                className="text-left px-2.5 py-1.5 rounded-lg bg-blue-900/40 hover:bg-blue-800/60 border border-blue-700/50 transition-all text-xs flex items-center space-x-1.5"
+                onClick={() => handleRoleSelect("admin")}
+                aria-pressed={selectedRole === "admin"}
+                className={`text-left px-2.5 py-1.5 rounded-lg border transition-all text-xs flex items-center space-x-1.5 ${
+                  selectedRole === "admin"
+                    ? "bg-blue-800/60 border-amber-400/80"
+                    : "bg-blue-900/40 hover:bg-blue-800/60 border-blue-700/50"
+                }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
                 <div className="truncate">
                   <div className="font-semibold text-white truncate">Admin Portal</div>
-                  <div className="text-[10px] text-blue-300">admin / wedding2026</div>
+                  <div className="text-[10px] text-blue-300">Administrator access</div>
                 </div>
               </button>
 
               <button
                 type="button"
-                onClick={() => handleQuickFill(users[1])}
-                className="text-left px-2.5 py-1.5 rounded-lg bg-blue-900/40 hover:bg-blue-800/60 border border-blue-700/50 transition-all text-xs flex items-center space-x-1.5"
+                onClick={() => handleRoleSelect("user")}
+                aria-pressed={selectedRole === "user"}
+                className={`text-left px-2.5 py-1.5 rounded-lg border transition-all text-xs flex items-center space-x-1.5 ${
+                  selectedRole === "user"
+                    ? "bg-blue-800/60 border-amber-400/80"
+                    : "bg-blue-900/40 hover:bg-blue-800/60 border-blue-700/50"
+                }`}
               >
                 <User className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
                 <div className="truncate">
                   <div className="font-semibold text-white truncate">Guest Portal</div>
-                  <div className="text-[10px] text-blue-300">guest / vivah2026</div>
+                  <div className="text-[10px] text-blue-300">Guest access</div>
                 </div>
               </button>
             </div>
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-blue-200 mb-1">
                 Unique Username
@@ -117,6 +127,7 @@ export const LoginModal = ({ isOpen, onClose }) => {
                 <input
                   type="text"
                   required
+                  autoComplete="off"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="e.g. admin or guest"
@@ -136,6 +147,7 @@ export const LoginModal = ({ isOpen, onClose }) => {
                 <input
                   type="password"
                   required
+                  autoComplete="off"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"

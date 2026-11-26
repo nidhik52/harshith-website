@@ -16,6 +16,9 @@ import { GuestAssistance } from "./components/sections/GuestAssistance";
 import { LiveStreamAndGames } from "./components/LiveStreamAndGames";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { InvitationCardGenerator } from "./components/InvitationCardGenerator";
+import { RsvpFormSection } from "./components/sections/RsvpFormSection";
+import { MobileBottomNav } from "./components/MobileBottomNav";
+import { MagicClickEffects } from "./components/MagicClickEffects";
 import { Phone } from "lucide-react";
 
 function WeddingPortalContent() {
@@ -29,7 +32,12 @@ function WeddingPortalContent() {
 
   // Gated unique login access
   if (!currentUser) {
-    return <LoginScreen />;
+    return (
+      <>
+        <LoginScreen />
+        <MagicClickEffects />
+      </>
+    );
   }
 
   return (
@@ -39,7 +47,7 @@ function WeddingPortalContent() {
       <Navbar onOpenInviteCard={() => setIsInviteCardOpen(true)} />
 
       {/* Main Content Body */}
-      <main className="flex-1 w-full">
+      <main className="flex-1 w-full pb-24 md:pb-0">
         {viewMode === "admin" && currentUser.role === "admin" ? (
           /* Admin View Mode */
           <div className="pt-2">
@@ -91,6 +99,9 @@ function WeddingPortalContent() {
             {/* 6. Sacred rituals */}
             <SacredRituals />
 
+            {/* Guest RSVP */}
+            <RsvpFormSection />
+
             {/* 8. Special guest appearance & cultural showcase section */}
             <SpecialGuestAndCulture />
 
@@ -114,7 +125,7 @@ function WeddingPortalContent() {
       />
 
       {/* Footer */}
-      <footer className="mt-16 border-t border-[#D4AF37]/30 bg-slate-950/95 py-10 px-4 sm:px-6 lg:px-8 text-xs text-slate-400">
+      <footer className="mt-16 border-t border-[#D4AF37]/30 bg-slate-950/95 py-10 pb-28 md:pb-10 px-4 sm:px-6 lg:px-8 text-xs text-slate-400">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
           <div className="space-y-1">
             <div className="flex items-center justify-center md:justify-start gap-2.5">
@@ -148,6 +159,9 @@ function WeddingPortalContent() {
           </div>
         </div>
       </footer>
+
+      {viewMode !== "admin" && <MobileBottomNav />}
+      <MagicClickEffects />
 
     </div>
   );

@@ -19,6 +19,7 @@ export const WEDDING_DETAILS = {
   brideFamilyTitle: "Khambadkone Family",
   brideParents: "Shri Ravi Khambadkone and Smt. Rashmi Khambadkone",
   brideGrandparents: "Late Shri Ramakant Khambadkone and Late Smt. Vimala Khambadkone",
+  brideMaternalGrandparents: "Late Shri Upendra Hegde and Smt. Sunanda Hegde",
   brideRoots: "Dandeli & Western Ghats Heritage",
   brideSideContact: {
     name: "Ananth K (Bride's Coordinator)",

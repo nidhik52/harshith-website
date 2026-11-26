@@ -1,6 +1,5 @@
-// Firebase Firestore service & Reactive Live-Sync Adapter
-// When Firebase credentials are provided, it connects to Firestore.
-// Otherwise, it seamlessly falls back to real-time BroadcastChannel + localStorage.
+// Firebase client configuration and a same-origin live-sync event bus.
+// Firestore is not connected here; WeddingContext persists data in localStorage.
 
 export const FIREBASE_CONFIG = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "",

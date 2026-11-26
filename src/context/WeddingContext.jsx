@@ -15,121 +15,140 @@ import { broadcastEvent, subscribeToSyncEvents } from "../services/firebase";
 
 const WeddingContext = createContext(null);
 
+const readStoredJSON = (key, fallback, isValid = () => true) => {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return fallback;
+
+    const parsed = JSON.parse(raw);
+    if (!isValid(parsed)) {
+      console.warn(`Ignoring invalid saved data for "${key}".`);
+      return fallback;
+    }
+
+    return parsed;
+  } catch (error) {
+    console.warn(`Unable to read saved data for "${key}".`, error);
+    return fallback;
+  }
+};
+
+const readStoredString = (key, fallback) => {
+  try {
+    return window.localStorage.getItem(key) || fallback;
+  } catch (error) {
+    console.warn(`Unable to read saved data for "${key}".`, error);
+    return fallback;
+  }
+};
+
+const isStoredObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+const writeStoredValue = (key, value) => {
+  try {
+    const serialized = typeof value === "string" ? value : JSON.stringify(value);
+    if (window.localStorage.getItem(key) === serialized) return;
+    window.localStorage.setItem(key, serialized);
+  } catch (error) {
+    console.error(`Unable to save data for "${key}".`, error);
+  }
+};
+
+const removeStoredValue = (key) => {
+  try {
+    window.localStorage.removeItem(key);
+  } catch (error) {
+    console.error(`Unable to remove saved data for "${key}".`, error);
+  }
+};
+
 export const WeddingProvider = ({ children }) => {
   const [weddingDetails, setWeddingDetails] = useState(() => {
-    const saved = localStorage.getItem("wedding_details_v3");
-    if (!saved) return WEDDING_DETAILS;
-    try {
-      return { ...WEDDING_DETAILS, ...JSON.parse(saved) };
-    } catch {
-      return WEDDING_DETAILS;
-    }
+    const saved = readStoredJSON("wedding_details_v3", WEDDING_DETAILS, isStoredObject);
+    return { ...WEDDING_DETAILS, ...saved };
   });
 
   // Active theme: "coastal" (Ocean Blue / GSB) or "forest" (Forest Green / Dandeli)
   const [activeTheme, setActiveTheme] = useState(() => {
-    const saved = localStorage.getItem("wedding_active_theme");
-    return saved || "coastal";
+    const saved = readStoredString("wedding_active_theme", "coastal");
+    return THEMES_DATA[saved] ? saved : "coastal";
   });
 
   // Current logged in user: null means needs login
   const [currentUser, setCurrentUser] = useState(() => {
-    const saved = localStorage.getItem("wedding_current_user");
-    return saved ? JSON.parse(saved) : null;
+    return readStoredJSON("wedding_current_user", null, (value) => value === null || isStoredObject(value));
   });
 
   // Registered guest profile for games/passes
   const [registeredUser, setRegisteredUser] = useState(() => {
-    const saved = localStorage.getItem("wedding_registered_user");
-    return saved ? JSON.parse(saved) : null;
+    return readStoredJSON("wedding_registered_user", null, (value) => value === null || isStoredObject(value));
   });
 
   // Players list for interactive games
   const [players, setPlayers] = useState(() => {
-    const saved = localStorage.getItem("wedding_players");
-    return saved ? JSON.parse(saved) : INITIAL_PLAYERS;
+    return readStoredJSON("wedding_players", INITIAL_PLAYERS, Array.isArray);
   });
 
   // Game rounds and interactive challenges with QR code
   const [gameRounds, setGameRounds] = useState(() => {
-    const saved = localStorage.getItem("wedding_game_rounds");
-    return saved ? JSON.parse(saved) : INITIAL_GAME_ROUNDS;
+    return readStoredJSON("wedding_game_rounds", INITIAL_GAME_ROUNDS, Array.isArray);
   });
 
   // Team bonuses (Groom / Coastal vs Bride / Forest)
   const [teamBonuses, setTeamBonuses] = useState(() => {
-    const saved = localStorage.getItem("wedding_team_bonuses");
-    return saved ? JSON.parse(saved) : { groom: 50, bride: 40 };
+    return readStoredJSON("wedding_team_bonuses", { groom: 50, bride: 40 }, isStoredObject);
   });
 
   // Ceremonies and events
   const [events, setEvents] = useState(() => {
-    const saved = localStorage.getItem("wedding_events");
-    if (!saved) return INITIAL_EVENTS;
-    try {
-      const parsed = JSON.parse(saved);
-      if (!Array.isArray(parsed)) return INITIAL_EVENTS;
-      const mergedDefaults = INITIAL_EVENTS.map(initial => {
-        const found = parsed.find(e => e.id === initial.id);
-        return found ? { ...initial, ...found } : initial;
-      });
-      const customEvents = parsed.filter(
-        savedEvent => !INITIAL_EVENTS.some(initial => initial.id === savedEvent.id)
-      );
-      return [...mergedDefaults, ...customEvents];
-    } catch {
-      return INITIAL_EVENTS;
-    }
+    const parsed = readStoredJSON("wedding_events", INITIAL_EVENTS, Array.isArray);
+    const mergedDefaults = INITIAL_EVENTS.map(initial => {
+      const found = parsed.find(event => event.id === initial.id);
+      return found ? { ...initial, ...found } : initial;
+    });
+    const customEvents = parsed.filter(
+      savedEvent => !INITIAL_EVENTS.some(initial => initial.id === savedEvent.id)
+    );
+    return [...mergedDefaults, ...customEvents];
   });
 
   // Guest invitees list
   const [invitees, setInvitees] = useState(() => {
-    const saved = localStorage.getItem("wedding_invitees");
-    return saved ? JSON.parse(saved) : INITIAL_INVITEES;
+    return readStoredJSON("wedding_invitees", INITIAL_INVITEES, Array.isArray);
   });
 
   // Marriage finances & quotations
   const [finances, setFinances] = useState(() => {
-    const saved = localStorage.getItem("wedding_finances");
-    return saved ? JSON.parse(saved) : INITIAL_FINANCES;
+    return readStoredJSON("wedding_finances", INITIAL_FINANCES, Array.isArray);
   });
 
   // User master credentials
   const [users, setUsers] = useState(() => {
-    const saved = localStorage.getItem("wedding_users");
-    return saved ? JSON.parse(saved) : INITIAL_USERS;
+    return readStoredJSON("wedding_users", INITIAL_USERS, Array.isArray);
   });
 
   // RSVPs
   const [rsvps, setRsvps] = useState(() => {
-    const saved = localStorage.getItem("wedding_rsvps");
-    return saved ? JSON.parse(saved) : INITIAL_RSVPS;
+    return readStoredJSON("wedding_rsvps", INITIAL_RSVPS, Array.isArray);
   });
 
   // Photos
   const [photos, setPhotos] = useState(() => {
-    const saved = localStorage.getItem("wedding_photos");
-    if (!saved) return INITIAL_PHOTOS;
-    try {
-      const parsed = JSON.parse(saved);
-      if (!Array.isArray(parsed)) return INITIAL_PHOTOS;
-      const mergedDefaults = INITIAL_PHOTOS.map(initial => {
-        const found = parsed.find(p => p.id === initial.id);
-        return found ? { ...initial, ...found } : initial;
-      });
-      const customPhotos = parsed.filter(
-        savedPhoto => !INITIAL_PHOTOS.some(initial => initial.id === savedPhoto.id)
-      );
-      return [...mergedDefaults, ...customPhotos];
-    } catch {
-      return INITIAL_PHOTOS;
-    }
+    const parsed = readStoredJSON("wedding_photos", INITIAL_PHOTOS, Array.isArray);
+    const mergedDefaults = INITIAL_PHOTOS.map(initial => {
+      const found = parsed.find(photo => photo.id === initial.id);
+      return found ? { ...initial, ...found } : initial;
+    });
+    const customPhotos = parsed.filter(
+      savedPhoto => !INITIAL_PHOTOS.some(initial => initial.id === savedPhoto.id)
+    );
+    return [...mergedDefaults, ...customPhotos];
   });
 
   const setSyncedEvents = (update) => {
     setEvents((previous) => {
       const next = typeof update === "function" ? update(previous) : update;
-      localStorage.setItem("wedding_events", JSON.stringify(next));
+      writeStoredValue("wedding_events", next);
       broadcastEvent("EVENTS_UPDATED", next);
       return next;
     });
@@ -138,7 +157,7 @@ export const WeddingProvider = ({ children }) => {
   const setSyncedPhotos = (update) => {
     setPhotos((previous) => {
       const next = typeof update === "function" ? update(previous) : update;
-      localStorage.setItem("wedding_photos", JSON.stringify(next));
+      writeStoredValue("wedding_photos", next);
       broadcastEvent("PHOTOS_UPDATED", next);
       return next;
     });
@@ -146,16 +165,8 @@ export const WeddingProvider = ({ children }) => {
 
   // Navigation & View Mode
   const [viewMode, setViewMode] = useState(() => {
-    const savedUser = localStorage.getItem("wedding_current_user");
-    if (savedUser) {
-      try {
-        const u = JSON.parse(savedUser);
-        return u.role === "admin" ? "admin" : "guest";
-      } catch (e) {
-        return "guest";
-      }
-    }
-    return "guest";
+    const savedUser = readStoredJSON("wedding_current_user", null);
+    return savedUser?.role === "admin" ? "admin" : "guest";
   });
 
   const [adminTab, setAdminTab] = useState("overview");
@@ -164,67 +175,135 @@ export const WeddingProvider = ({ children }) => {
 
   // Sync to LocalStorage
   useEffect(() => {
-    localStorage.setItem("wedding_details_v3", JSON.stringify(weddingDetails));
+    writeStoredValue("wedding_details_v3", weddingDetails);
   }, [weddingDetails]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_active_theme", activeTheme);
+    writeStoredValue("wedding_active_theme", activeTheme);
   }, [activeTheme]);
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem("wedding_current_user", JSON.stringify(currentUser));
+      writeStoredValue("wedding_current_user", currentUser);
     } else {
-      localStorage.removeItem("wedding_current_user");
+      removeStoredValue("wedding_current_user");
     }
   }, [currentUser]);
 
   useEffect(() => {
     if (registeredUser) {
-      localStorage.setItem("wedding_registered_user", JSON.stringify(registeredUser));
+      writeStoredValue("wedding_registered_user", registeredUser);
     } else {
-      localStorage.removeItem("wedding_registered_user");
+      removeStoredValue("wedding_registered_user");
     }
   }, [registeredUser]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_players", JSON.stringify(players));
+    writeStoredValue("wedding_players", players);
     broadcastEvent("PLAYERS_UPDATED", players);
   }, [players]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_game_rounds", JSON.stringify(gameRounds));
+    writeStoredValue("wedding_game_rounds", gameRounds);
     broadcastEvent("ROUNDS_UPDATED", gameRounds);
   }, [gameRounds]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_team_bonuses", JSON.stringify(teamBonuses));
+    writeStoredValue("wedding_team_bonuses", teamBonuses);
     broadcastEvent("BONUSES_UPDATED", teamBonuses);
   }, [teamBonuses]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_events", JSON.stringify(events));
+    writeStoredValue("wedding_events", events);
   }, [events]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_invitees", JSON.stringify(invitees));
+    writeStoredValue("wedding_invitees", invitees);
   }, [invitees]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_finances", JSON.stringify(finances));
+    writeStoredValue("wedding_finances", finances);
   }, [finances]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_users", JSON.stringify(users));
+    writeStoredValue("wedding_users", users);
   }, [users]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_rsvps", JSON.stringify(rsvps));
+    writeStoredValue("wedding_rsvps", rsvps);
   }, [rsvps]);
 
   useEffect(() => {
-    localStorage.setItem("wedding_photos", JSON.stringify(photos));
+    writeStoredValue("wedding_photos", photos);
   }, [photos]);
+
+  // Keep the same site's open tabs aligned without echoing storage events back and forth.
+  useEffect(() => {
+    const handleStorageChange = (event) => {
+      if (!event.key) return;
+      if (event.key === "wedding_active_theme") {
+        if (event.newValue && THEMES_DATA[event.newValue]) setActiveTheme(event.newValue);
+        return;
+      }
+
+      let value;
+      try {
+        value = event.newValue === null ? null : JSON.parse(event.newValue);
+      } catch (error) {
+        console.warn(`Ignoring invalid saved data for "${event.key}".`, error);
+        return;
+      }
+
+      switch (event.key) {
+        case "wedding_details_v3":
+          if (value && typeof value === "object" && !Array.isArray(value)) {
+            setWeddingDetails({ ...WEDDING_DETAILS, ...value });
+          }
+          break;
+        case "wedding_current_user":
+          if (value === null || isStoredObject(value)) {
+            setCurrentUser(value);
+            setViewMode(value?.role === "admin" ? "admin" : "guest");
+          }
+          break;
+        case "wedding_registered_user":
+          if (value === null || isStoredObject(value)) setRegisteredUser(value);
+          break;
+        case "wedding_players":
+          if (Array.isArray(value)) setPlayers(value);
+          break;
+        case "wedding_game_rounds":
+          if (Array.isArray(value)) setGameRounds(value);
+          break;
+        case "wedding_team_bonuses":
+          if (isStoredObject(value)) setTeamBonuses(value);
+          break;
+        case "wedding_events":
+          if (Array.isArray(value)) setEvents(value);
+          break;
+        case "wedding_invitees":
+          if (Array.isArray(value)) setInvitees(value);
+          break;
+        case "wedding_finances":
+          if (Array.isArray(value)) setFinances(value);
+          break;
+        case "wedding_users":
+          if (Array.isArray(value)) setUsers(value);
+          break;
+        case "wedding_rsvps":
+          if (Array.isArray(value)) setRsvps(value);
+          break;
+        case "wedding_photos":
+          if (Array.isArray(value)) setPhotos(value);
+          break;
+        default:
+          break;
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
 
   // Listen to cross-tab live sync events
   useEffect(() => {
@@ -279,7 +358,7 @@ export const WeddingProvider = ({ children }) => {
         ...previous,
         ...updates
       };
-      localStorage.setItem("wedding_details_v3", JSON.stringify(next));
+      writeStoredValue("wedding_details_v3", next);
       broadcastEvent("WEDDING_DETAILS_UPDATED", next);
       return next;
     });
@@ -326,7 +405,7 @@ export const WeddingProvider = ({ children }) => {
   const logout = () => {
     setCurrentUser(null);
     setViewMode("guest");
-    localStorage.removeItem("wedding_current_user");
+    removeStoredValue("wedding_current_user");
   };
 
   // Register Guest in Game
@@ -589,38 +668,82 @@ export const WeddingProvider = ({ children }) => {
 
   // RSVP submission
   const submitRsvp = (rsvpData) => {
+    const normalizedPhone = String(rsvpData.phone || "").replace(/\D/g, "");
+    const normalizedName = String(rsvpData.name || "").trim().toLowerCase();
+    const matchingRsvp = rsvps.find((rsvp) =>
+      (normalizedPhone && String(rsvp.phone || "").replace(/\D/g, "") === normalizedPhone) ||
+      String(rsvp.name || "").trim().toLowerCase() === normalizedName
+    );
     const item = {
-      id: "rsvp-" + Date.now(),
-      name: rsvpData.name,
-      phone: rsvpData.phone,
+      id: matchingRsvp?.id || "rsvp-" + Date.now(),
+      name: String(rsvpData.name || "").trim(),
+      phone: normalizedPhone,
       side: rsvpData.side || "Both Sides",
-      guestsCount: Number(rsvpData.guestsCount) || 1,
-      events: rsvpData.events || ["evt-muhurtham"],
+      guestsCount: Math.max(1, Number(rsvpData.guestsCount) || 1),
+      events: Array.isArray(rsvpData.events) ? rsvpData.events : ["evt-muhurtham"],
       dietary: rsvpData.dietary || "Traditional GSB Vegetarian Feast",
       accommodation: rsvpData.accommodation || "Not Required",
       submittedAt: new Date().toISOString()
     };
-    setRsvps((prev) => [item, ...prev]);
+    setRsvps((prev) => [
+      item,
+      ...prev.filter((rsvp) =>
+        !(
+          (normalizedPhone && String(rsvp.phone || "").replace(/\D/g, "") === normalizedPhone) ||
+          String(rsvp.name || "").trim().toLowerCase() === normalizedName
+        )
+      )
+    ]);
 
     // Update invitee if found by phone or name
-    setInvitees((prev) =>
-      prev.map((inv) => {
-        if (
-          inv.phone === rsvpData.phone.replace(/[^0-9]/g, "") ||
-          inv.name.toLowerCase() === rsvpData.name.toLowerCase()
-        ) {
-          return {
-            ...inv,
-            rsvpStatus: "Confirmed",
-            guestsCount: Number(rsvpData.guestsCount) || inv.guestsCount,
-            accommodation: rsvpData.accommodation || inv.accommodation
-          };
-        }
-        return inv;
-      })
-    );
+    setInvitees((prev) => {
+      const hasPhoneMatch = normalizedPhone && prev.some(
+        (invitee) => String(invitee.phone || "").replace(/\D/g, "") === normalizedPhone
+      );
+      return prev.map((invitee) => {
+        const matches = hasPhoneMatch
+          ? String(invitee.phone || "").replace(/\D/g, "") === normalizedPhone
+          : String(invitee.name || "").trim().toLowerCase() === normalizedName;
+        return matches
+          ? {
+              ...invitee,
+              rsvpStatus: "Confirmed",
+              guestsCount: Math.max(1, Number(rsvpData.guestsCount) || invitee.guestsCount || 1),
+              accommodation: rsvpData.accommodation || invitee.accommodation
+            }
+          : invitee;
+      });
+    });
 
     return item;
+  };
+
+  const deleteRsvp = (id) => {
+    const deleted = rsvps.find((rsvp) => rsvp.id === id);
+    setRsvps((prev) => prev.filter((rsvp) => rsvp.id !== id));
+    if (!deleted) return;
+
+    const deletedPhone = String(deleted.phone || "").replace(/\D/g, "");
+    const deletedName = String(deleted.name || "").trim().toLowerCase();
+    const responseStillExists = rsvps.some((rsvp) => {
+      if (rsvp.id === id) return false;
+      return deletedPhone
+        ? String(rsvp.phone || "").replace(/\D/g, "") === deletedPhone
+        : String(rsvp.name || "").trim().toLowerCase() === deletedName;
+    });
+    if (responseStillExists) return;
+
+    setInvitees((prev) => {
+      const hasPhoneMatch = deletedPhone && prev.some(
+        (invitee) => String(invitee.phone || "").replace(/\D/g, "") === deletedPhone
+      );
+      return prev.map((invitee) => {
+        const matches = hasPhoneMatch
+          ? String(invitee.phone || "").replace(/\D/g, "") === deletedPhone
+          : String(invitee.name || "").trim().toLowerCase() === deletedName;
+        return matches ? { ...invitee, rsvpStatus: "Pending" } : invitee;
+      });
+    });
   };
 
   return (
@@ -667,6 +790,7 @@ export const WeddingProvider = ({ children }) => {
         deleteGameRound,
         rsvps,
         submitRsvp,
+        deleteRsvp,
         photos,
         setPhotos: setSyncedPhotos,
         addPhoto,

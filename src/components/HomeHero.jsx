@@ -76,7 +76,7 @@ export const HomeHero = ({
   }, [weddingDetails.weddingDate]);
 
   return (
-    <section className="relative overflow-hidden pt-4 pb-10 px-3 sm:px-6">
+    <section id="home" className="relative overflow-hidden pt-4 pb-10 px-3 sm:px-6 scroll-mt-32">
       {/* Background Ambience: Split coastal ocean vs forest greens */}
       <div className="absolute top-0 left-0 w-1/2 h-full bg-gradient-to-r from-[#0F4C81]/20 to-transparent pointer-events-none" />
       <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-[#2E6F40]/20 to-transparent pointer-events-none" />

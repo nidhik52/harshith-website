@@ -1,16 +1,13 @@
-# React + Vite
+# Harshith & Nidhi Wedding Portal
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A responsive React and Vite wedding portal with guest information, RSVP, gallery, games, live stream, and an admin dashboard.
 
-Currently, two official plugins are available:
+## Development and deployment
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Run `npm install` and `npm run dev` for local development. Run `npm run build` to create the static site in `dist/`. The repository includes a Render static-site configuration with an SPA fallback.
 
-## React Compiler
+## Data storage and retention
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Portal data is currently stored in the browser's `localStorage`. It survives reloads and is synchronized between open tabs on the same origin. Records are not automatically expired; admins can remove invitees, expenses, accounts, photos, game rounds, and RSVP responses through the available management features. Browser data is device- and browser-specific and may also be cleared by browser settings.
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The Firebase configuration values in `src/services/firebase.js` are not currently used to connect to Firestore. Shared, cross-device records require a configured cloud database, authentication, and deployed security rules; do not treat browser-local storage as a shared or protected production database.

@@ -24,7 +24,7 @@ export const SideScrollEvents = () => {
   };
 
   return (
-    <div id="ceremonies" className="py-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <div id="ceremonies" className="scroll-mt-32 py-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       {/* Scroll Left / Right Controls */}
       <div className="flex items-center justify-end mb-3 space-x-2">
           <button

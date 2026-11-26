@@ -6,6 +6,7 @@ import { WhatsAppBroadcast } from "./WhatsAppBroadcast";
 import { UserMasterManager } from "./UserMasterManager";
 import { GameChallengeCreator } from "./GameChallengeCreator";
 import { EventDetailsEditor } from "./EventDetailsEditor";
+import { RsvpManager } from "./RsvpManager";
 import { 
   IndianRupee, 
   Users, 
@@ -14,7 +15,6 @@ import {
   QrCode, 
   Trophy, 
   Calendar, 
-  Eye, 
   LogOut, 
   Crown, 
   Sparkles,
@@ -31,7 +31,7 @@ import {
 import { SectionContentEditorModal } from "./SectionContentEditorModal";
 
 export const AdminDashboard = ({ onOpenInviteCard }) => {
-  const { adminTab, setAdminTab, setViewMode, logout, weddingDetails, currentUser } = useWedding();
+  const { adminTab, setAdminTab, logout, weddingDetails, currentUser } = useWedding();
 
   const [selectedSection, setSelectedSection] = useState("our-definition");
   const [isSectionEditorOpen, setIsSectionEditorOpen] = useState(false);
@@ -43,7 +43,8 @@ export const AdminDashboard = ({ onOpenInviteCard }) => {
     { id: "users", label: "4. User Master", icon: KeyRound, badge: "Logins & Passwords" },
     { id: "games", label: "5 & 6. Games, QR & Points", icon: QrCode, badge: "Interactive Arena" },
     { id: "events", label: "7. Event Details", icon: Calendar, badge: "Live Timings" },
-    { id: "sections", label: "8. Edit Portal Sections", icon: Sparkles, badge: "All 8 Sections" }
+    { id: "rsvps", label: "8. RSVP Responses", icon: CheckCircle2, badge: "View & Delete" },
+    { id: "sections", label: "9. Edit Portal Sections", icon: Sparkles, badge: "All 8 Sections" }
   ];
 
   const PORTAL_SECTIONS = [
@@ -81,17 +82,8 @@ export const AdminDashboard = ({ onOpenInviteCard }) => {
           </div>
         </div>
 
-        {/* View mode toggle & Logout */}
+        {/* Logout */}
         <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => setViewMode("guest")}
-            className="py-2 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="Preview how guests experience the website"
-          >
-            <Eye className="w-4 h-4" />
-            <span>Switch to Guest View</span>
-          </button>
-
           <button
             onClick={logout}
             className="py-2 px-3.5 rounded-xl bg-red-950/60 hover:bg-red-900/80 border border-red-800/60 text-xs font-semibold text-red-200 flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -103,7 +95,7 @@ export const AdminDashboard = ({ onOpenInviteCard }) => {
       </div>
 
       {/* Admin Feature Navigation Pills - Cleanly Aligned & Equally Distributed */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = (adminTab === tab.id) || (adminTab === "overview" && tab.id === "finances");
@@ -136,6 +128,7 @@ export const AdminDashboard = ({ onOpenInviteCard }) => {
         {adminTab === "users" && <UserMasterManager />}
         {adminTab === "games" && <GameChallengeCreator />}
         {adminTab === "events" && <EventDetailsEditor />}
+        {adminTab === "rsvps" && <RsvpManager />}
         
         {/* Tab 8: Edit Portal Sections (Action 21 / 20b) */}
         {adminTab === "sections" && (

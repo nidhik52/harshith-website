@@ -60,12 +60,13 @@ export const LineageAndBlessings = () => {
           <div className="space-y-3 text-xs">
             <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-emerald-900/40">
               <span className="text-[10px] uppercase text-amber-300/80 font-bold block mb-1">Parents</span>
-              <p className="text-sm font-semibold text-white">Shri Ravi Khambadkone and Smt. Rashmi Khambadkone</p>
+              <p className="text-sm font-semibold text-white">{weddingDetails.brideParents}</p>
             </div>
 
             <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-emerald-900/40 space-y-1">
               <span className="text-[10px] uppercase text-emerald-300/80 font-bold block mb-0.5">Grandparents</span>
-              <p className="text-xs font-semibold text-white">Late Shri Ramakant Khambadkone and Late Smt. Vimala Khambadkone</p>
+              <p className="text-xs font-semibold text-white">{weddingDetails.brideGrandparents}</p>
+              <p className="text-xs font-semibold text-white">{weddingDetails.brideMaternalGrandparents}</p>
             </div>
 
             <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-emerald-900/40">

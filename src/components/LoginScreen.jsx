@@ -20,6 +20,7 @@ export const LoginScreen = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState(null);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -47,9 +48,8 @@ export const LoginScreen = () => {
     }, 300);
   };
 
-  const handleQuickFill = (u) => {
-    setUsername(u.username);
-    setPassword(u.password);
+  const handleUserSelect = (userId) => {
+    setSelectedUserId(userId);
     setError("");
   };
 
@@ -119,27 +119,30 @@ export const LoginScreen = () => {
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-medium text-amber-300 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                Select a demo role or type credentials:
+                Choose an account type, then enter credentials manually:
               </span>
-              <span className="text-[10px] text-slate-400">Click to autofill</span>
+              <span className="text-[10px] text-slate-400">Select account type</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              {users.map((u) => (
+              {users.map((user) => (
                 <button
-                  key={u.id}
+                  key={user.id}
                   type="button"
-                  onClick={() => handleQuickFill(u)}
+                  onClick={() => handleUserSelect(user.id)}
+                  aria-pressed={selectedUserId === user.id}
                   className={`text-left p-2 rounded-xl transition-all border text-xs flex items-center gap-2 ${
-                    username === u.username
+                    selectedUserId === user.id
                       ? "bg-blue-900/60 border-amber-400/80 shadow-md ring-1 ring-amber-400/50"
                       : "bg-slate-900/80 hover:bg-slate-800/80 border-slate-700/60 text-slate-200"
                   }`}
                 >
-                  <span className="text-base">{u.avatar}</span>
+                  <span className="text-base">{user.avatar}</span>
                   <div className="truncate">
-                    <div className="font-semibold text-white truncate text-[11px]">{u.name}</div>
-                    <div className="text-[10px] text-amber-300/80 font-mono">{u.username}</div>
+                    <div className="font-semibold text-white truncate text-[11px]">{user.name}</div>
+                    <div className="text-[10px] text-amber-300/80">
+                      {user.role === "admin" ? "Administrator" : "Guest"}
+                    </div>
                   </div>
                 </button>
               ))}
@@ -147,7 +150,7 @@ export const LoginScreen = () => {
           </div>
 
           {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
             {error && (
               <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-xs flex items-center gap-2">
                 <Info className="w-4 h-4 text-red-400 flex-shrink-0" />
@@ -163,6 +166,7 @@ export const LoginScreen = () => {
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="text"
+                  autoComplete="off"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="e.g. admin or guest_harshith"
@@ -179,6 +183,7 @@ export const LoginScreen = () => {
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="password"
+                  autoComplete="off"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter secret password"

@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useRef, useState } from "react";
+import { Pause, Volume2 } from "lucide-react";
 
 const storyParagraphs = [
   "Kids, if you ask your grandparents, they’ll tell you the story of how Nidhi and I met begins with a classic, time-tested institution: the Indian arranged marriage setup. Specifically, a profile forwarded by a relative from my dad’s side—because as it turned out, your mom and I were already very distantly related.",
@@ -13,18 +14,84 @@ const storyParagraphs = [
   "And that, everyone, is how a distant relative’s text, a loud restaurant, a half-eaten pizza, and a stranded bike in Koramangala led me straight to the love of my life. And kids, that is how I met your mother."
 ];
 
-export const OurLoveStory = () => (
-  <section id="love-story" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
-    <div className="text-center max-w-2xl mx-auto">
-      <h2 className="font-playfair text-2xl sm:text-3xl font-bold text-white tracking-wide">Our love story</h2>
-      <p className="text-xs uppercase tracking-[0.3em] text-amber-300 mt-2">Harshith’s story</p>
-      <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70" />
-    </div>
-    <article className="rounded-3xl p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-slate-950 via-[#0F4C81]/20 to-slate-950 border border-[#D4AF37]/30 shadow-2xl">
-      <div className="max-w-4xl mx-auto space-y-5 text-sm sm:text-base text-slate-200/90 leading-8">
-        <h3 className="font-playfair text-2xl sm:text-3xl text-amber-200">How I met your mother</h3>
-        {storyParagraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+const nidhiStoryParagraphs = [
+  "I remember him as a shy, rather practical person, with an inclination towards theatre and music. He seemed serious about most things. He also informed me, quite confidently, that he was a great cook. A claim I would eventually have to investigate.",
+  "In the beginning, our conversations were hardly the stuff of great romance.",
+  "\"Hey, had dinner?\"",
+  "That was pretty much the opening line. Sometimes I wondered if we were getting to know each other or simply conducting a daily food survey.",
+  "But somewhere along the way, these little check-ins became phone calls. The calls became longer, stretching into an hour or sometimes more. We went from exchanging polite updates to having an endless supply of things to talk about. It was a rather gradual transformation, almost too ordinary to notice while it was happening.",
+  "Then there were the little things.",
+  "Once, he told me he wanted to match my pace while eating because I'm a slow eater. I found that rather sweet. Not everyone is willing to adjust their lunch schedule to accommodate someone else's relationship with food.",
+  "There were the journeys between Mumbai and Bengaluru, the weekends that seemed to pass rather quickly, and the inevitable business of saying goodbye and looking forward to the next visit.",
+  "I suppose familiarity is built through these things. Not necessarily through grand declarations or dramatic moments, but through repetition. Through remembering small details, sharing songs, laughing over ordinary things and slowly becoming part of each other's everyday routines.",
+  "Looking back, I find that it is often the smallest memories that stay. A familiar voice on the phone. An unexpected joke. Someone remembering that you take your time with dinner.",
+  "Perhaps there is no single way to describe how two people become a part of each other's lives. Sometimes it happens quietly, almost without announcement.",
+  "And somewhere between all those conversations, journeys and little moments, we found ourselves here."
+];
+
+export const OurLoveStory = () => {
+  const audioRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [audioError, setAudioError] = useState("");
+
+  const toggleStoryAudio = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (!audio.paused) {
+      audio.pause();
+      return;
+    }
+
+    try {
+      await audio.play();
+      setAudioError("");
+    } catch {
+      setAudioError("The story audio could not be played. Please try again.");
+    }
+  };
+
+  return (
+    <section id="love-story" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+      <div className="text-center max-w-2xl mx-auto">
+        <h2 className="font-playfair text-2xl sm:text-3xl font-bold text-white tracking-wide">Our love story</h2>
+        <p className="text-xs uppercase tracking-[0.3em] text-amber-300 mt-2">Harshith’s story</p>
+        <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70" />
+        <button
+          type="button"
+          onClick={toggleStoryAudio}
+          aria-label={isPlaying ? "Pause our story" : "Listen to our story"}
+          className="mt-5 inline-flex items-center gap-2 rounded-full border border-amber-400/50 bg-slate-900/80 px-5 py-2.5 text-sm font-semibold text-amber-200 shadow-lg transition-colors hover:bg-slate-800 hover:text-white"
+        >
+          {isPlaying ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          <span>{isPlaying ? "Pause our story" : "Listen to our story"}</span>
+        </button>
+        <audio
+          ref={audioRef}
+          src="/our-love-story.mp3"
+          preload="none"
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onEnded={() => setIsPlaying(false)}
+          onError={() => setAudioError("The story audio could not be loaded.")}
+        />
+        {audioError && <p role="alert" className="mt-2 text-xs text-red-300">{audioError}</p>}
       </div>
-    </article>
-  </section>
-);
+      <article className="rounded-3xl p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-slate-950 via-[#0F4C81]/20 to-slate-950 border border-[#D4AF37]/30 shadow-2xl">
+        <div className="max-w-4xl mx-auto space-y-5 text-sm sm:text-base text-slate-200/90 leading-8">
+          <h3 className="font-playfair text-2xl sm:text-3xl text-amber-200">How I met your mother</h3>
+          {storyParagraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        </div>
+      </article>
+      <article className="rounded-3xl p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-slate-950 via-[#2E6F40]/20 to-slate-950 border border-emerald-400/30 shadow-2xl">
+        <div className="max-w-4xl mx-auto space-y-5 text-sm sm:text-base text-slate-200/90 leading-8">
+          <p className="text-xs uppercase tracking-[0.3em] text-emerald-300">Nidhi’s story</p>
+          <h3 className="font-playfair text-2xl sm:text-3xl text-emerald-200">The Things We Remember</h3>
+          {nidhiStoryParagraphs.map((paragraph, index) => (
+            <p key={`${index}-${paragraph}`}>{paragraph}</p>
+          ))}
+        </div>
+      </article>
+    </section>
+  );
+};

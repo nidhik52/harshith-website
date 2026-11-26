@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useWedding } from "../../context/WeddingContext";
-import { CheckCircle2, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import confetti from "canvas-confetti";
 
 export const RsvpFormSection = () => {
@@ -41,7 +41,11 @@ export const RsvpFormSection = () => {
   };
 
   return (
-    <section id="rsvp" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+    <section id="rsvp" className="scroll-mt-32 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+      <div className="text-center">
+        <h2 className="font-playfair text-2xl sm:text-3xl font-bold text-white">Confirm your RSVP</h2>
+        <p className="mt-2 text-sm text-slate-300">Let us know which celebrations you will be joining.</p>
+      </div>
       <div className="max-w-2xl mx-auto rounded-3xl bg-gradient-to-b from-slate-900/95 to-slate-950 border border-[#D4AF37]/40 shadow-2xl p-6 sm:p-8">
         {rsvpSuccess ? (
           <div className="text-center py-8 space-y-4">
