@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import { WeddingProvider, useWedding } from "./context/WeddingContext";
 import { LoginScreen } from "./components/LoginScreen";
 import { Navbar } from "./components/Navbar";
@@ -14,21 +14,52 @@ import { SpecialGuestAndCulture } from "./components/sections/SpecialGuestAndCul
 import { LineageAndBlessings } from "./components/sections/LineageAndBlessings";
 import { GuestAssistance } from "./components/sections/GuestAssistance";
 import { LiveStreamAndGames } from "./components/LiveStreamAndGames";
-import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { InvitationCardGenerator } from "./components/InvitationCardGenerator";
-import { RsvpFormSection } from "./components/sections/RsvpFormSection";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { MagicClickEffects } from "./components/MagicClickEffects";
+import { ElderWandCursor } from "./components/magic/ElderWandCursor";
+import { useSpellReveal } from "./components/magic/SpellEffects";
+import {
+  AuthProblemScreen,
+  ConnectionBanner,
+  MagicLoader,
+  NotConfiguredScreen,
+  Toaster
+} from "./components/system/StatusScreens";
 import { Phone } from "lucide-react";
 
+// Admin code is only downloaded by administrators.
+const AdminDashboard = lazy(() =>
+  import("./components/admin/AdminDashboard").then((m) => ({ default: m.AdminDashboard }))
+);
+
 function WeddingPortalContent() {
-  const { 
-    currentUser, 
-    viewMode, 
-    weddingDetails 
+  const {
+    currentUser,
+    viewMode,
+    weddingDetails,
+    isBackendConfigured,
+    authStatus,
+    dataLoading
   } = useWedding();
 
   const [isInviteCardOpen, setIsInviteCardOpen] = useState(false);
+  const portalReady = authStatus === "ready" && Boolean(currentUser) && !dataLoading;
+  const showAdmin = viewMode === "admin" && currentUser?.role === "admin";
+  useSpellReveal([portalReady, showAdmin]);
+
+  if (!isBackendConfigured) return <NotConfiguredScreen />;
+
+  if (authStatus === "loading") return <MagicLoader />;
+
+  if (["needsVerification", "unauthorized", "error"].includes(authStatus)) {
+    return (
+      <>
+        <AuthProblemScreen />
+        <Toaster />
+      </>
+    );
+  }
 
   // Gated unique login access
   if (!currentUser) {
@@ -40,18 +71,24 @@ function WeddingPortalContent() {
     );
   }
 
+  if (dataLoading) return <MagicLoader label="Gathering the memories…" />;
+
   return (
     <div className="min-h-screen bg-[#050e18] text-slate-100 flex flex-col transition-colors duration-500 selection:bg-[#D4AF37] selection:text-slate-950">
       
+      <ConnectionBanner />
+
       {/* Top Header Navbar with Equal Spacing for the 8 Selection Icons */}
       <Navbar onOpenInviteCard={() => setIsInviteCardOpen(true)} />
 
       {/* Main Content Body */}
-      <main className="flex-1 w-full pb-24 md:pb-0">
-        {viewMode === "admin" && currentUser.role === "admin" ? (
+      <main className="apparate-arrive flex-1 w-full pb-24 md:pb-0">
+        {showAdmin ? (
           /* Admin View Mode */
           <div className="pt-2">
-            <AdminDashboard onOpenInviteCard={() => setIsInviteCardOpen(true)} />
+            <Suspense fallback={<div className="py-24 text-center text-amber-200 font-garamond italic">Opening the Admin Suite…</div>}>
+              <AdminDashboard onOpenInviteCard={() => setIsInviteCardOpen(true)} />
+            </Suspense>
           </div>
         ) : (
           /* Guest Experience Mode in Exact Requested Sequence */
@@ -98,9 +135,6 @@ function WeddingPortalContent() {
 
             {/* 6. Sacred rituals */}
             <SacredRituals />
-
-            {/* Guest RSVP */}
-            <RsvpFormSection />
 
             {/* 8. Special guest appearance & cultural showcase section */}
             <SpecialGuestAndCulture />
@@ -162,6 +196,7 @@ function WeddingPortalContent() {
 
       {viewMode !== "admin" && <MobileBottomNav />}
       <MagicClickEffects />
+      <Toaster />
 
     </div>
   );
@@ -170,6 +205,7 @@ function WeddingPortalContent() {
 export default function App() {
   return (
     <WeddingProvider>
+      <ElderWandCursor />
       <WeddingPortalContent />
     </WeddingProvider>
   );

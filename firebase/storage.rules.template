@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// Harshith & Nidhi wedding portal – Cloud Storage Security Rules.
+// Generated into firebase/generated/storage.rules by scripts/build-rules.mjs.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function adminEmails() {
+      return __ADMIN_EMAILS__;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath() {
+      return /databases/__FIRESTORE_DATABASE__/documents/members/$(request.auth.uid);
+    }
+
+    function isBootstrapAdmin() {
+      return signedIn()
+        && request.auth.token.get('email', null) is string
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.email.lower() in adminEmails();
+    }
+
+    function isMember() {
+      return signedIn() && firestore.exists(memberPath());
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (isMember() && firestore.get(memberPath()).data.role == 'admin');
+    }
+
+    // Gallery photos: gallery/{photoId}/{fileName}
+    match /gallery/{photoId}/{fileName} {
+      allow read: if isBootstrapAdmin() || isMember();
+      allow create: if isAdmin()
+        && resource == null
+        && request.resource.size > 0
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif|heic|heif|avif)')
+        && photoId.matches('[A-Za-z0-9_-]{1,64}')
+        && fileName.size() <= 120;
+      // Uploaded files are immutable; replace by deleting and uploading again.
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

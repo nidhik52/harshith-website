@@ -1,11 +1,11 @@
 import React from "react";
 import { useWedding } from "../context/WeddingContext";
-import { Home, Calendar, CheckCircle2, Compass, Gamepad2 } from "lucide-react";
+import { Home, Calendar, Images, Compass, Gamepad2 } from "lucide-react";
 
 const navItems = [
   { id: "home", label: "Home", icon: Home, target: "home" },
   { id: "schedule", label: "Schedule", icon: Calendar, target: "ceremonies" },
-  { id: "rsvp", label: "RSVP", icon: CheckCircle2, target: "rsvp" },
+  { id: "gallery", label: "Memories", icon: Images, target: "gallery" },
   { id: "explore", label: "Explore", icon: Compass, target: "explore" },
   { id: "fun-and-joy", label: "Fun", icon: Gamepad2, target: "fun-and-joy" }
 ];

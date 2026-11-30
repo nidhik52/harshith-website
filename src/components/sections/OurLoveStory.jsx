@@ -29,6 +29,50 @@ const nidhiStoryParagraphs = [
   "And somewhere between all those conversations, journeys and little moments, we found ourselves here."
 ];
 
+// Shows roughly the first four lines of a story with a Read more / Read less toggle.
+const CollapsibleStory = ({ id, eyebrow, eyebrowClass, title, titleClass, paragraphs, accentClass }) => {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = `${id}-content`;
+
+  const toggle = () => {
+    const wasExpanded = expanded;
+    setExpanded(!expanded);
+    if (wasExpanded) {
+      // Bring the story heading back into view after collapsing a long story.
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    }
+  };
+
+  return (
+    <div id={id} className="max-w-4xl mx-auto space-y-5 text-sm sm:text-base text-slate-200/90 leading-8 scroll-mt-40">
+      {eyebrow && <p className={`text-xs uppercase tracking-[0.3em] ${eyebrowClass}`}>{eyebrow}</p>}
+      <h3 className={`font-playfair text-2xl sm:text-3xl ${titleClass}`}>{title}</h3>
+      <div id={contentId} className={`story-body ${expanded ? "is-expanded" : "is-collapsed"}`}>
+        {expanded ? (
+          <div className="space-y-5 story-unfurl">
+            {paragraphs.map((paragraph, index) => (
+              <p key={`${index}-${paragraph.slice(0, 24)}`}>{paragraph}</p>
+            ))}
+          </div>
+        ) : (
+          <p className="line-clamp-4">{paragraphs.join(" ")}</p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={expanded}
+        aria-controls={contentId}
+        aria-label={`${expanded ? "Read less" : "Read more"} of ${title}`}
+        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold tracking-wide transition-colors ${accentClass}`}
+      >
+        <span aria-hidden="true">{expanded ? "▴" : "✦"}</span>
+        {expanded ? "Read less" : "Read more"}
+      </button>
+    </div>
+  );
+};
+
 export const OurLoveStory = () => {
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -78,19 +122,24 @@ export const OurLoveStory = () => {
         {audioError && <p role="alert" className="mt-2 text-xs text-red-300">{audioError}</p>}
       </div>
       <article className="rounded-3xl p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-slate-950 via-[#0F4C81]/20 to-slate-950 border border-[#D4AF37]/30 shadow-2xl">
-        <div className="max-w-4xl mx-auto space-y-5 text-sm sm:text-base text-slate-200/90 leading-8">
-          <h3 className="font-playfair text-2xl sm:text-3xl text-amber-200">How I met your mother</h3>
-          {storyParagraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-        </div>
+        <CollapsibleStory
+          id="harshith-story"
+          title="How I met your mother"
+          titleClass="text-amber-200"
+          paragraphs={storyParagraphs}
+          accentClass="border-amber-400/50 bg-slate-900/80 text-amber-200 hover:bg-slate-800 hover:text-white"
+        />
       </article>
       <article className="rounded-3xl p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-slate-950 via-[#2E6F40]/20 to-slate-950 border border-emerald-400/30 shadow-2xl">
-        <div className="max-w-4xl mx-auto space-y-5 text-sm sm:text-base text-slate-200/90 leading-8">
-          <p className="text-xs uppercase tracking-[0.3em] text-emerald-300">Nidhi’s story</p>
-          <h3 className="font-playfair text-2xl sm:text-3xl text-emerald-200">The Things We Remember</h3>
-          {nidhiStoryParagraphs.map((paragraph, index) => (
-            <p key={`${index}-${paragraph}`}>{paragraph}</p>
-          ))}
-        </div>
+        <CollapsibleStory
+          id="nidhi-story"
+          eyebrow="Nidhi’s story"
+          eyebrowClass="text-emerald-300"
+          title="The Things We Remember"
+          titleClass="text-emerald-200"
+          paragraphs={nidhiStoryParagraphs}
+          accentClass="border-emerald-400/50 bg-slate-900/80 text-emerald-200 hover:bg-slate-800 hover:text-white"
+        />
       </article>
     </section>
   );

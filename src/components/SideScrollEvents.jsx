@@ -1,9 +1,8 @@
-import React, { useRef } from "react";
+import React from "react";
+import { HorizontalScroller } from "./HorizontalScroller";
 import { useWedding } from "../context/WeddingContext";
 import { 
   Clock, 
-  ChevronLeft, 
-  ChevronRight, 
   MapPin, 
   Shirt, 
   ExternalLink 
@@ -11,48 +10,13 @@ import {
 
 export const SideScrollEvents = () => {
   const { events, weddingDetails } = useWedding();
-  const scrollContainerRef = useRef(null);
-
-  const scroll = (direction) => {
-    if (scrollContainerRef.current) {
-      const scrollAmount = 380;
-      scrollContainerRef.current.scrollBy({
-        left: direction === "left" ? -scrollAmount : scrollAmount,
-        behavior: "smooth"
-      });
-    }
-  };
-
   return (
     <div id="ceremonies" className="scroll-mt-32 py-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      {/* Scroll Left / Right Controls */}
-      <div className="flex items-center justify-end mb-3 space-x-2">
-          <button
-            onClick={() => scroll("left")}
-            className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-[#D4AF37]/40 text-amber-200 hover:text-white transition-all shadow-md active:scale-95 cursor-pointer"
-            aria-label="Scroll left"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            onClick={() => scroll("right")}
-            className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-[#D4AF37]/40 text-amber-200 hover:text-white transition-all shadow-md active:scale-95 cursor-pointer"
-            aria-label="Scroll right"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        </div>
-
-      {/* Horizontal Scrolling Track */}
-      <div
-        ref={scrollContainerRef}
-        className="flex space-x-5 overflow-x-auto pb-6 pt-2 custom-scrollbar snap-x snap-mandatory"
-        style={{ scrollbarGutter: "stable" }}
-      >
+      <HorizontalScroller label="Wedding events">
         {events.map((event, index) => (
           <div
             key={event.id}
-            className="flex-shrink-0 w-[320px] sm:w-[360px] snap-start rounded-3xl bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950 border-2 border-[#D4AF37]/40 hover:border-[#D4AF37] shadow-xl overflow-hidden flex flex-col group transition-all duration-300 relative"
+            className="leviosa flex-shrink-0 w-[min(320px,82vw)] sm:w-[360px] snap-start rounded-3xl bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950 border-2 border-[#D4AF37]/40 hover:border-[#D4AF37] shadow-xl overflow-hidden flex flex-col group transition-all duration-300 relative"
           >
             {/* Top decorative Konkani pattern ribbon */}
             <div className="h-1.5 bg-gradient-to-r from-[#0F4C81] via-[#D4AF37] to-[#2E6F40]" />
@@ -147,7 +111,7 @@ export const SideScrollEvents = () => {
             </div>
           </div>
         ))}
-      </div>
+      </HorizontalScroller>
     </div>
   );
 };

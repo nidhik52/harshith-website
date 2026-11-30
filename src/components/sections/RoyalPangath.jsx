@@ -1,9 +1,25 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { WEDDING_FEAST_MENU } from "../../data/mockData";
-import { Utensils, Maximize2, X, Sparkles } from "lucide-react";
+import { Utensils, Maximize2, X } from "lucide-react";
+import { HorizontalScroller } from "../HorizontalScroller";
+import { portkeyTug, usePortkey } from "../magic/spells";
 
 export const RoyalPangath = () => {
   const [selectedDish, setSelectedDish] = useState(null);
+  const [dishOrigin, setDishOrigin] = useState(null);
+  const panelRef = usePortkey(dishOrigin);
+  const openDish = (event, dish) =>
+    portkeyTug(event, (origin) => {
+      setDishOrigin(origin);
+      setSelectedDish(dish);
+    });
+
+  useEffect(() => {
+    if (!selectedDish) return undefined;
+    const onKey = (event) => event.key === "Escape" && setSelectedDish(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedDish]);
 
   return (
     <section id="feast" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
@@ -24,7 +40,7 @@ export const RoyalPangath = () => {
 
       {/* Grand Royal Pangath Watercolor Feature Banner */}
       <div 
-        onClick={() => setSelectedDish({
+        onClick={(event) => openDish(event, {
           name: "Royal Pangath",
           kannada: "ಪವಿತ್ರ ಬಾಳೆಯ ಎಲೆ ಭೋಜನ",
           category: "Sacred Banana Leaf Feast (9 Dishes)",
@@ -32,7 +48,7 @@ export const RoyalPangath = () => {
           tag: "The Complete Banquet",
           image: "/gsb-royal-pangath-watercolor.jpg"
         })}
-        className="relative rounded-3xl overflow-hidden border border-amber-500/40 bg-slate-900/90 shadow-2xl group cursor-pointer hover:border-amber-400 transition-all duration-300"
+        className="leviosa relative rounded-3xl overflow-hidden border border-amber-500/40 bg-slate-900/90 shadow-2xl group cursor-pointer hover:border-amber-400 transition-all duration-300"
       >
         <div className="h-56 sm:h-72 md:h-88 lg:h-96 w-full overflow-hidden relative">
           <img
@@ -78,12 +94,21 @@ export const RoyalPangath = () => {
       </div>
 
       {/* Feast Dishes Grid with Watercolor Artworks */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <HorizontalScroller label="Royal Pangath dishes">
         {WEDDING_FEAST_MENU.map((dish, i) => (
           <div
             key={i}
-            onClick={() => setSelectedDish(dish)}
-            className="rounded-2xl overflow-hidden bg-slate-900/90 border border-amber-500/30 hover:border-amber-400 shadow-xl flex flex-col group transition-all cursor-pointer hover:shadow-amber-500/10"
+            role="button"
+            tabIndex={0}
+            aria-label={`View ${dish.name}`}
+            onClick={(event) => openDish(event, dish)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openDish(event, dish);
+              }
+            }}
+            className="leviosa flex-shrink-0 w-[min(300px,80vw)] sm:w-[320px] snap-start rounded-2xl overflow-hidden bg-slate-900/90 border border-amber-500/30 hover:border-amber-400 shadow-xl flex flex-col group transition-all cursor-pointer hover:shadow-amber-500/10"
           >
             <div className="h-48 overflow-hidden relative">
               <img
@@ -131,20 +156,27 @@ export const RoyalPangath = () => {
             </div>
           </div>
         ))}
-      </div>
+      </HorizontalScroller>
 
       {/* Lightbox Modal for Full Watercolor Artwork View */}
       {selectedDish && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
+          className="veil-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedDish.name}
           onClick={() => setSelectedDish(null)}
         >
           <div 
+            ref={panelRef}
             className="relative max-w-4xl w-full bg-slate-900 border border-amber-400/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
             <button
+              type="button"
+              aria-label="Close"
+              autoFocus
               onClick={() => setSelectedDish(null)}
               className="absolute top-4 right-4 z-10 p-2 rounded-full bg-slate-950/80 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
             >

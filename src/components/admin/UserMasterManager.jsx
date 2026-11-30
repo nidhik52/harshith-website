@@ -17,7 +17,11 @@ import {
 import confetti from "canvas-confetti";
 
 export const UserMasterManager = () => {
-  const { users, addUser, deleteUser, autoGenerateUsersFromInvitees, weddingDetails } = useWedding();
+  const { users, addUser, deleteUser, autoGenerateUsersFromInvitees, weddingDetails, currentUser, notify } = useWedding();
+  const portalUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const [formError, setFormError] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -26,29 +30,38 @@ export const UserMasterManager = () => {
     username: "",
     password: "",
     name: "",
-    role: "user",
+    role: "guest",
     side: "both",
     phone: "",
     assignedRoom: "Standard Room"
   });
 
   const filteredUsers = users.filter((u) =>
-    u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(u.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(u.username || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
     (u.phone && u.phone.includes(searchTerm))
   );
 
-  const handleCreateUser = (e) => {
+  const handleCreateUser = async (e) => {
     e.preventDefault();
     if (!form.username.trim() || !form.password.trim() || !form.name.trim()) return;
 
-    addUser(form);
+    setFormError("");
+    setIsCreating(true);
+    try {
+      await addUser(form);
+    } catch (error) {
+      setFormError(error.message);
+      return;
+    } finally {
+      setIsCreating(false);
+    }
     setIsAddModalOpen(false);
     setForm({
       username: "",
       password: "",
       name: "",
-      role: "user",
+      role: "guest",
       side: "both",
       phone: "",
       assignedRoom: "Standard Room"
@@ -61,26 +74,31 @@ export const UserMasterManager = () => {
     });
   };
 
-  const handleAutoGenerate = () => {
-    const createdCount = autoGenerateUsersFromInvitees();
-    confetti({
-      particleCount: 50,
-      spread: 60,
-      origin: { y: 0.6 }
-    });
-    alert(`Successfully auto-generated ${createdCount} unique guest login credentials from invitee records!`);
+  const handleAutoGenerate = async () => {
+    setIsGenerating(true);
+    const createdCount = await autoGenerateUsersFromInvitees();
+    setIsGenerating(false);
+    if (createdCount > 0) {
+      confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 }, disableForReducedMotion: true });
+    }
+    notify(
+      createdCount > 0
+        ? `Created ${createdCount} guest login${createdCount > 1 ? "s" : ""} from the guest list.`
+        : "Every invitee already has a login.",
+      createdCount > 0 ? "success" : "info"
+    );
   };
 
   const handleCopyCredentials = (u) => {
-    const text = `Wedding Portal Login\nUsername: ${u.username}\nPassword: ${u.password}\nLink: https://harshithwedsnidhi.com`;
-    navigator.clipboard.writeText(text);
+    const text = `Wedding Portal Login\nUsername: ${u.username}\nPassword: ${u.password}\nLink: ${portalUrl}`;
+    navigator.clipboard?.writeText(text).catch(() => notify("Couldn't copy to the clipboard.", "error"));
     setCopiedId(u.id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   const handleSendCredentialsWhatsApp = (u) => {
     const cleanPhone = (u.phone || "").replace(/[^0-9]/g, "");
-    const msg = `👑 *Wedding Portal Confidential Access* 👑\n\nNamaste ${u.name},\n\nYou have been granted exclusive access to *${weddingDetails.couple}*'s wedding portal:\n\n🌐 *Portal Website:* https://harshithwedsnidhi.com\n👤 *Username:* ${u.username}\n🔑 *Secret Password:* ${u.password}\n\nPlease login to explore ceremony schedules, live game challenges, venue maps, and outstation guides!\n\nWarm Regards,\nNayak & Prabhu Families`;
+    const msg = `👑 *Wedding Portal Confidential Access* 👑\n\nNamaste ${u.name},\n\nYou have been granted exclusive access to *${weddingDetails.couple}*'s wedding portal:\n\n🌐 *Portal Website:* ${portalUrl}\n👤 *Username:* ${u.username}\n🔑 *Secret Password:* ${u.password}\n\nPlease login to explore ceremony schedules, live game challenges, venue maps, and outstation guides!\n\nWarm Regards,\nNayak & Prabhu Families`;
     const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, "_blank");
   };
@@ -107,10 +125,11 @@ export const UserMasterManager = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleAutoGenerate}
-              className="py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-cyan-300 flex items-center gap-1.5 cursor-pointer"
+              disabled={isGenerating}
+              className="disabled:opacity-60 py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-cyan-300 flex items-center gap-1.5 cursor-pointer"
               title="Automatically generate username & password for all invitees"
             >
-              <RefreshCw className="w-4 h-4 text-cyan-400" />
+              <RefreshCw className={`w-4 h-4 text-cyan-400 ${isGenerating ? "animate-spin" : ""}`} />
               <span>Auto-Generate from Invitees</span>
             </button>
 
@@ -213,7 +232,7 @@ export const UserMasterManager = () => {
 
                   {/* Password */}
                   <td className="p-3.5 font-mono text-amber-300 font-semibold">
-                    {u.password}
+                    {u.password || <span className="text-slate-500 font-sans font-normal">—</span>}
                   </td>
 
                   {/* Room / Table */}
@@ -247,10 +266,10 @@ export const UserMasterManager = () => {
                       )}
 
                       {/* Delete */}
-                      {u.username !== "admin" && (
+                      {u.id !== currentUser?.uid && (
                         <button
                           onClick={() => {
-                            if (window.confirm(`Delete user ${u.name}?`)) {
+                            if (window.confirm(`Revoke portal access for ${u.name}?`)) {
                               deleteUser(u.id);
                             }
                           }}
@@ -322,7 +341,7 @@ export const UserMasterManager = () => {
                     onChange={(e) => setForm({ ...form, role: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
                   >
-                    <option value="user">User (Guest)</option>
+                    <option value="guest">User (Guest)</option>
                     <option value="admin">Administrator (Full Access)</option>
                   </select>
                 </div>
@@ -365,6 +384,9 @@ export const UserMasterManager = () => {
                 </div>
               </div>
 
+              {formError && (
+                <p role="alert" className="text-xs text-red-300 bg-red-950/50 border border-red-800/60 rounded-xl p-2">{formError}</p>
+              )}
               <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
@@ -375,9 +397,10 @@ export const UserMasterManager = () => {
                 </button>
                 <button
                   type="submit"
-                  className="py-2 px-5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-bold"
+                  disabled={isCreating}
+                  className="py-2 px-5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-bold disabled:opacity-60"
                 >
-                  Create User
+                  {isCreating ? "Creating…" : "Create User"}
                 </button>
               </div>
             </form>

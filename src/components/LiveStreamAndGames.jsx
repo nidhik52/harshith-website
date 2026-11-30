@@ -21,7 +21,7 @@ export const LiveStreamAndGames = () => {
     gameRounds, 
     totalTeamBrideScore, 
     totalTeamGroomScore, 
-    awardPlayerPoints, 
+    submitQuizScore, 
     registeredUser,
     weddingDetails
   } = useWedding();
@@ -72,7 +72,7 @@ export const LiveStreamAndGames = () => {
     });
 
     if (registeredUser) {
-      awardPlayerPoints(registeredUser.id, scoreEarned);
+      submitQuizScore(selectedGame.id, scoreEarned);
     }
     setQuizFinished(true);
 

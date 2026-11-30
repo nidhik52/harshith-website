@@ -1,6 +1,6 @@
 import React from "react";
 import { KONKANI_TRADITIONS } from "../../data/mockData";
-import { Sparkles } from "lucide-react";
+import { HorizontalScroller } from "../HorizontalScroller";
 
 export const SacredRituals = () => {
   return (
@@ -13,11 +13,11 @@ export const SacredRituals = () => {
         <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70"></div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      <HorizontalScroller label="Sacred rituals">
         {KONKANI_TRADITIONS.map((trad, i) => (
           <div
             key={i}
-            className="p-5 rounded-2xl bg-gradient-to-b from-slate-900/95 to-slate-950 border border-[#D4AF37]/30 hover:border-[#D4AF37] shadow-lg flex flex-col justify-between group transition-all"
+            className="leviosa flex-shrink-0 w-[min(260px,75vw)] sm:w-[280px] snap-start p-5 rounded-2xl bg-gradient-to-b from-slate-900/95 to-slate-950 border border-[#D4AF37]/30 hover:border-[#D4AF37] shadow-lg flex flex-col justify-between group transition-all"
           >
             <div>
               <div className="text-3xl mb-2 group-hover:scale-110 transition-transform">{trad.icon}</div>
@@ -31,7 +31,7 @@ export const SacredRituals = () => {
             </div>
           </div>
         ))}
-      </div>
+      </HorizontalScroller>
     </section>
   );
 };

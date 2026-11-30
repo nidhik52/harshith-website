@@ -1,36 +1,93 @@
-// Firebase client configuration and a same-origin live-sync event bus.
-// Firestore is not connected here; WeddingContext persists data in localStorage.
+// Single Firebase initialisation point for the whole app.
+// Configuration comes from Vite environment variables (see .env.example).
+import { initializeApp, getApps, getApp } from "firebase/app";
+import { getAuth, connectAuthEmulator } from "firebase/auth";
+import {
+  initializeFirestore,
+  getFirestore,
+  connectFirestoreEmulator,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  memoryLocalCache
+} from "firebase/firestore";
+import { getStorage, connectStorageEmulator } from "firebase/storage";
+
+const env = import.meta.env;
 
 export const FIREBASE_CONFIG = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "",
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "",
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "",
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || ""
+  apiKey: env.VITE_FIREBASE_API_KEY || "",
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || "",
+  projectId: env.VITE_FIREBASE_PROJECT_ID || "",
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || "",
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || "",
+  appId: env.VITE_FIREBASE_APP_ID || ""
 };
 
-// Check if Firebase is configured
-export const isFirebaseConfigured = () => {
-  return Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
-};
+export const USE_EMULATORS = env.VITE_USE_FIREBASE_EMULATORS === "true";
 
-// Cross-tab / Local Real-time sync bus
-const channel = typeof window !== "undefined" && window.BroadcastChannel 
-  ? new BroadcastChannel("nidhi_harshith_wedding_sync") 
-  : null;
+// Firestore database ID. Projects can use the "(default)" database or a named one.
+export const FIRESTORE_DATABASE_ID = env.VITE_FIRESTORE_DATABASE_ID || "(default)";
 
-export const broadcastEvent = (eventType, payload) => {
-  if (channel) {
-    channel.postMessage({ type: eventType, payload, timestamp: Date.now() });
+// Guests sign in with a short username; it is mapped to a synthetic e-mail
+// address so it can be stored as a Firebase Authentication e-mail/password user.
+export const GUEST_EMAIL_DOMAIN =
+  env.VITE_GUEST_EMAIL_DOMAIN || "guests.harshith-nidhi-wedding.web.app";
+
+export const isFirebaseConfigured = () =>
+  Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId);
+
+let services = null;
+
+const createFirestore = (app) => {
+  try {
+    // Offline cache keeps the site readable during short network drops.
+    const canPersist = typeof window !== "undefined" && "indexedDB" in window && !USE_EMULATORS;
+    return initializeFirestore(
+      app,
+      {
+        localCache: canPersist
+          ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+          : memoryLocalCache(),
+        ignoreUndefinedProperties: true
+      },
+      FIRESTORE_DATABASE_ID
+    );
+  } catch {
+    // Already initialised (e.g. hot reload) – reuse the existing instance.
+    return getFirestore(app, FIRESTORE_DATABASE_ID);
   }
 };
 
-export const subscribeToSyncEvents = (callback) => {
-  if (!channel) return () => {};
-  const handler = (e) => {
-    if (e.data && callback) callback(e.data);
-  };
-  channel.addEventListener("message", handler);
-  return () => channel.removeEventListener("message", handler);
+export const getFirebase = () => {
+  if (services) return services;
+  if (!isFirebaseConfigured()) {
+    throw new Error("Firebase is not configured. Set the VITE_FIREBASE_* variables.");
+  }
+  const app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG);
+  const auth = getAuth(app);
+  const db = createFirestore(app);
+  const storage = getStorage(app);
+
+  if (USE_EMULATORS) {
+    const host = env.VITE_FIREBASE_EMULATOR_HOST || "127.0.0.1";
+    connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+    connectFirestoreEmulator(db, host, 8080);
+    connectStorageEmulator(storage, host, 9199);
+  }
+
+  services = { app, auth, db, storage };
+  return services;
+};
+
+// Converts a guest username (or an e-mail address) into the auth e-mail.
+export const toAuthEmail = (identifier) => {
+  const value = String(identifier || "").trim().toLowerCase();
+  if (value.includes("@")) return value;
+  return `${value}@${GUEST_EMAIL_DOMAIN}`;
+};
+
+export const usernameFromEmail = (email) => {
+  const value = String(email || "").toLowerCase();
+  const suffix = `@${GUEST_EMAIL_DOMAIN}`;
+  return value.endsWith(suffix) ? value.slice(0, -suffix.length) : value;
 };

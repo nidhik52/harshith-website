@@ -6,7 +6,7 @@ import { WhatsAppBroadcast } from "./WhatsAppBroadcast";
 import { UserMasterManager } from "./UserMasterManager";
 import { GameChallengeCreator } from "./GameChallengeCreator";
 import { EventDetailsEditor } from "./EventDetailsEditor";
-import { RsvpManager } from "./RsvpManager";
+import { DataMigrationPanel } from "./DataMigrationPanel";
 import { 
   IndianRupee, 
   Users, 
@@ -21,7 +21,7 @@ import {
   ExternalLink,
   BookOpen,
   Utensils,
-  CheckCircle2,
+  Database,
   Flame,
   Compass,
   Phone,
@@ -43,19 +43,18 @@ export const AdminDashboard = ({ onOpenInviteCard }) => {
     { id: "users", label: "4. User Master", icon: KeyRound, badge: "Logins & Passwords" },
     { id: "games", label: "5 & 6. Games, QR & Points", icon: QrCode, badge: "Interactive Arena" },
     { id: "events", label: "7. Event Details", icon: Calendar, badge: "Live Timings" },
-    { id: "rsvps", label: "8. RSVP Responses", icon: CheckCircle2, badge: "View & Delete" },
-    { id: "sections", label: "9. Edit Portal Sections", icon: Sparkles, badge: "All 8 Sections" }
+    { id: "sections", label: "8. Edit Portal Sections", icon: Sparkles, badge: "All 7 Sections" },
+    { id: "data", label: "9. Data & Migration", icon: Database, badge: "Firebase Sync" }
   ];
 
   const PORTAL_SECTIONS = [
     { id: "our-definition", label: "1. Our definition", icon: BookOpen, desc: "Groom & Bride lineage, roots, tagline, shloka" },
     { id: "ceremonies", label: "2. Ceremonies", icon: Calendar, desc: "Mehendi, Haldi, Phool Muddi, Muhurtham & Reception timings" },
     { id: "feast", label: "3. Wedding feast", icon: Utensils, desc: "Royal Pangath GSB menu dishes, recipes & visuals" },
-    { id: "rsvp", label: "4. RSVP", icon: CheckCircle2, desc: "Presence status, deadlines, and guest list sync" },
-    { id: "traditions", label: "5. Traditions", icon: Flame, desc: "Sacred Konkani Vedic rituals & Sanskrit chants" },
-    { id: "explore", label: "6. Explore / Area Gems", icon: Compass, desc: "Coastal Karnataka and Dandeli outstation attractions" },
-    { id: "contact", label: "7. Contact", icon: Phone, desc: "Groom, Bride and Accommodation coordinator hotlines" },
-    { id: "fun-and-joy", label: "8. Fun & Joy", icon: Gamepad2, desc: "Live YouTube 4K stream link, trivia questions & points" }
+    { id: "traditions", label: "4. Traditions", icon: Flame, desc: "Sacred Konkani Vedic rituals & Sanskrit chants" },
+    { id: "explore", label: "5. Explore / Area Gems", icon: Compass, desc: "Coastal Karnataka and Dandeli outstation attractions" },
+    { id: "contact", label: "6. Contact", icon: Phone, desc: "Groom, Bride and Accommodation coordinator hotlines" },
+    { id: "fun-and-joy", label: "7. Fun & Joy", icon: Gamepad2, desc: "Live YouTube 4K stream link, trivia questions & points" }
   ];
 
   return (
@@ -128,7 +127,7 @@ export const AdminDashboard = ({ onOpenInviteCard }) => {
         {adminTab === "users" && <UserMasterManager />}
         {adminTab === "games" && <GameChallengeCreator />}
         {adminTab === "events" && <EventDetailsEditor />}
-        {adminTab === "rsvps" && <RsvpManager />}
+        {adminTab === "data" && <DataMigrationPanel />}
         
         {/* Tab 8: Edit Portal Sections (Action 21 / 20b) */}
         {adminTab === "sections" && (
