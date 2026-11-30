@@ -37,8 +37,10 @@ export const WEDDING_DETAILS = {
     phone: "+91 98765 43210"
   },
 
-  weddingDate: "2026-12-13T12:30:00",
-  displayDates: "Sunday, 13 December 2026 • 12:30 PM",
+  weddingDate: "2026-12-13T12:21:00",
+  // Exact Muhurtham (India time) used by the countdown clock.
+  muhurthamAt: "2026-12-13T12:21:00",
+  displayDates: "Sunday, 13 December 2026 • 12:21 PM",
   shloka: "॥ ಶ್ರೀ ಮಹಾಗಣಪತಯೇ ನಮಃ • ಶ್ರೀ ಕುಲದೇವತಾಯೈ ನಮಃ ॥",
   tagline: "Rooted in tradition, blessed by the sea, united in love.",
   secondaryTagline: "From the Coast to the Ghats, One Beautiful Journey",
@@ -86,14 +88,14 @@ export const WEDDING_DETAILS = {
         name: "Parichaya Hotel, Nandanavana", 
         area: "Nandanavana, Near Nagoor (3 km)", 
         phone: "+91 8254 260111", 
-        mapUrl: "https://maps.google.com/?q=Parichaya+Hotel+Nandanavana",
+        mapUrl: "https://www.google.com/maps/search/?api=1&query=Parichaya+Hotel%2C+Nandanavana%2C+Karnataka",
         tag: "Closest to Venue"
       },
       { 
         name: "Hotel Ambica International Byndoor", 
         area: "Byndoor (10 km)", 
         phone: "+91 8254 251222", 
-        mapUrl: "https://maps.google.com/?q=Hotel+Ambica+International+Byndoor",
+        mapUrl: "https://www.google.com/maps/search/?api=1&query=Hotel+Ambica+International%2C+Byndoor%2C+Karnataka",
         tag: "Premium Town Stay"
       },
       { 
@@ -108,9 +110,9 @@ export const WEDDING_DETAILS = {
 };
 
 export const LOCATION_LINKS = {
-  groomKuteera: "https://maps.app.goo.gl/K7vn5Rk7bMBWSRjm7?g_st=aw",
-  weddingHall: "https://maps.app.goo.gl/TQZC6zXtqZFNLXbZ9?g_st=aw",
-  beachHouse: "https://maps.app.goo.gl/J9w4ih3HaqGNVyVg7?g_st=aw",
+  groomKuteera: "https://maps.app.goo.gl/K7vn5Rk7bMBWSRjm7",
+  weddingHall: "https://maps.app.goo.gl/TQZC6zXtqZFNLXbZ9",
+  beachHouse: "https://maps.app.goo.gl/J9w4ih3HaqGNVyVg7",
   sabhaBhavan: "https://maps.app.goo.gl/chgvffCt6ySKybzL7"
 };
 
@@ -255,7 +257,7 @@ export const INITIAL_EVENTS = [
     badge: "Sacred Vivah",
     day: "Day 3 - (Main Wedding)",
     date: "Sunday, 13 December 2026",
-    time: "Muhurtham: 10:15 AM",
+    time: "Muhurtham: 12:21 PM",
     venue: "Gopal Krishna Kala Mandir, Nagoor",
     address: "Adjacent to MVSSN, Nagoor, Karnataka",
     mapUrl: LOCATION_LINKS.weddingHall,

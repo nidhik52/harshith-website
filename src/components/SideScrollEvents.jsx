@@ -1,7 +1,9 @@
 import React from "react";
 import { HorizontalScroller } from "./HorizontalScroller";
+import { normalizeMapUrl } from "../utils/maps";
 import { useWedding } from "../context/WeddingContext";
 import { 
+  CalendarDays,
   Clock, 
   MapPin, 
   Shirt, 
@@ -11,7 +13,22 @@ import {
 export const SideScrollEvents = () => {
   const { events, weddingDetails } = useWedding();
   return (
-    <div id="ceremonies" className="scroll-mt-32 py-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <section id="ceremonies" className="scroll-mt-32 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {/* Section Header */}
+      <div className="text-center max-w-2xl mx-auto">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[#D4AF37] text-xs font-semibold uppercase tracking-wider mb-2">
+          <CalendarDays className="w-3.5 h-3.5 text-amber-400" />
+          <span>11 – 16 December 2026</span>
+        </div>
+        <h2 className="font-playfair text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-wide">
+          Wedding Ceremonies
+        </h2>
+        <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70"></div>
+        <p className="text-xs sm:text-sm text-slate-300 mt-2 font-serif italic">
+          "From the golden Haldi to the grand Reception – every ritual, time and venue of our celebration."
+        </p>
+      </div>
+
       <HorizontalScroller label="Wedding events">
         {events.map((event, index) => (
           <div
@@ -96,7 +113,7 @@ export const SideScrollEvents = () => {
                   </div>
 
                   <a
-                    href={event.mapUrl || weddingDetails.mapUrl}
+                    href={normalizeMapUrl(event.mapUrl, event.venue) || normalizeMapUrl(weddingDetails.mapUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="p-1.5 rounded-lg bg-blue-950 hover:bg-blue-900 text-cyan-300 border border-blue-700/50 transition-colors flex items-center gap-1 text-[10px] font-semibold flex-shrink-0"
@@ -112,6 +129,6 @@ export const SideScrollEvents = () => {
           </div>
         ))}
       </HorizontalScroller>
-    </div>
+    </section>
   );
 };

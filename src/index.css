@@ -510,3 +510,701 @@ html.vt-fade::view-transition-new(root) {
   from { opacity: 0.9; }
   to { opacity: 0; }
 }
+
+/* ==========================================================
+   Muhurtham countdown – four gilded celestial dials
+   ========================================================== */
+.countdown-card {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1rem 1rem;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  outline: 1px solid rgba(212, 175, 55, 0.18);
+  outline-offset: -6px;
+  background:
+    radial-gradient(1px 1px at 12% 22%, rgba(255, 243, 196, 0.7), transparent 60%),
+    radial-gradient(1px 1px at 78% 14%, rgba(255, 243, 196, 0.55), transparent 60%),
+    radial-gradient(1.5px 1.5px at 88% 70%, rgba(224, 242, 254, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 30% 84%, rgba(255, 243, 196, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 55% 40%, rgba(224, 242, 254, 0.35), transparent 60%),
+    radial-gradient(120% 90% at 50% 0%, rgba(212, 175, 55, 0.16), transparent 60%),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(5, 14, 24, 0.96));
+  box-shadow: 0 24px 50px -24px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 243, 196, 0.08);
+}
+
+.countdown-corner {
+  position: absolute;
+  font-size: 0.6rem;
+  color: rgba(212, 175, 55, 0.75);
+  line-height: 1;
+}
+.countdown-corner.tl { top: 0.55rem; left: 0.7rem; }
+.countdown-corner.tr { top: 0.55rem; right: 0.7rem; }
+.countdown-corner.bl { bottom: 0.55rem; left: 0.7rem; }
+.countdown-corner.br { bottom: 0.55rem; right: 0.7rem; }
+
+.countdown-title {
+  margin: 0 0 0.9rem;
+  text-align: center;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(1rem, 3.6vw, 1.2rem);
+  letter-spacing: 0.04em;
+  color: #f3e3b0;
+}
+
+.countdown-dials {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.35rem, 2vw, 0.9rem);
+}
+
+.dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.dial-face {
+  position: relative;
+  width: 100%;
+  max-width: 5.25rem;
+  aspect-ratio: 1;
+}
+
+.dial-face svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dial-rim {
+  fill: rgba(5, 14, 24, 0.85);
+  stroke: rgba(212, 175, 55, 0.35);
+  stroke-width: 0.8;
+}
+
+.dial-tick {
+  stroke: rgba(212, 175, 55, 0.35);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.dial-tick.major { stroke: rgba(255, 243, 196, 0.7); stroke-width: 1.3; }
+
+.dial-track {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.14);
+  stroke-width: 3;
+}
+
+.dial-arc {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px rgba(212, 175, 55, 0.55));
+  transition: stroke-dashoffset 900ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.dial-arc.no-sweep { transition: none; }
+
+.dial-spark {
+  fill: #fffbe8;
+  filter: drop-shadow(0 0 3px var(--dial-hue));
+  transition: transform 900ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dial-value {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.05rem, 4.6vw, 1.55rem);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: #fff8e1;
+  text-shadow: 0 0 12px rgba(212, 175, 55, 0.35);
+  animation: dial-tick-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.dial-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: rgba(226, 232, 240, 0.7);
+}
+
+.countdown-date {
+  margin: 0.9rem 0 0;
+  text-align: center;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: rgba(212, 175, 55, 0.85);
+}
+
+.countdown-arrived {
+  margin: 0;
+  text-align: center;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.1rem;
+  color: #fff3c4;
+}
+
+@keyframes dial-tick-in {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dial-value { animation: none; }
+  .dial-arc, .dial-spark { transition: none; }
+}
+
+/* ==========================================================
+   LUMOS – light mode. Tailwind v4 compiles colours to CSS
+   variables, so the light theme re-maps the palette instead of
+   restyling components: slate (surfaces + text) is inverted to
+   ivory/parchment and ink, and light accent text becomes deeper
+   tones that stay legible on parchment.
+   ========================================================== */
+/* Slightly lighter faint text in dark mode for WCAG AA contrast. */
+:root {
+  --color-slate-500: #8794a8;
+}
+
+html.lumos {
+  color-scheme: light;
+  --color-white: #1f1a12;
+  --color-slate-50: #1a1610;
+  --color-slate-100: #241f17;
+  --color-slate-200: #2f2920;
+  --color-slate-300: #40392d;
+  --color-slate-400: #5a5244;
+  --color-slate-500: #5f584a;
+  --color-slate-600: #a2998a;
+  --color-slate-700: #cfb27a;
+  --color-slate-800: #e3cc9b;
+  --color-slate-900: #f8ebcd; /* cards: cream */
+  --color-slate-950: #f0deb6; /* panels & inputs: golden cream */
+  --color-amber-100: #523904;
+  --color-amber-200: #5e4106;
+  --color-amber-300: #6e4c06;
+  --color-amber-400: #75520a;
+  --color-yellow-200: #6f4c07;
+  --color-cyan-100: #134e5e;
+  --color-cyan-200: #155e75;
+  --color-cyan-300: #0e7490;
+  --color-cyan-400: #0e7490;
+  --color-emerald-100: #064e3b;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #047857;
+  --color-blue-100: #1e3a8a;
+  --color-blue-200: #1e40af;
+  --color-blue-300: #1d4ed8;
+  --color-purple-200: #6b21a8;
+  --color-purple-300: #6b21a8;
+  --color-purple-400: #7e22ce;
+  --color-red-100: #7f1d1d;
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-red-400: #b91c1c;
+  --color-rose-300: #be123c;
+  /* dark tinted panels become light tints */
+  --color-blue-950: #e4ecf9;
+  --color-blue-900: #d5e2f6;
+  --color-emerald-950: #e1f2e8;
+  --color-emerald-900: #cbe8d8;
+  --color-red-950: #fbe5e5;
+  --color-red-900: #f5cccc;
+  --color-amber-950: #fbf0d3;
+  --color-purple-950: #f0e6fb;
+  --color-indigo-950: #e7e9fb;
+  --color-cyan-950: #ddf3f7;
+}
+
+html.lumos body {
+  background-color: #eedcb3;
+  background-image: radial-gradient(120% 80% at 50% 0%, #f6e7c4 0%, #ecd7a8 60%, #e4c995 100%);
+  background-attachment: fixed;
+  color: #1f1a12;
+}
+
+/* The few hard-coded midnight backgrounds */
+html.lumos [class*="bg-[#050e18]"] {
+  background-color: rgb(241 223 182 / 0.96);
+}
+html.lumos main,
+html.lumos .min-h-screen[class*="bg-[#050e18]"] {
+  background-color: transparent;
+}
+html.lumos [class*="bg-[#0b1726]"],
+html.lumos [class*="to-[#0b1726]"] {
+  --tw-gradient-to: #f8ebcd;
+}
+
+/* Solid, saturated buttons and badges keep their original light text. */
+html.lumos :is(
+  [class*="from-[#0F4C81]"]:not([class*="from-[#0F4C81]/"]),
+  [class*="from-blue-6"], [class*="from-purple-6"], [class*="from-red-6"],
+  [class*="bg-blue-6"], [class*="bg-red-6"], [class*="bg-emerald-6"],
+  [class*="bg-[#0F4C81]/6"], [class*="bg-[#0F4C81]/8"], [class*="bg-[#0F4C81]/9"],
+  [class*="bg-[#2E6F40]/6"], [class*="bg-[#2E6F40]/8"], [class*="bg-[#2E6F40] "]
+) {
+  --color-white: #ffffff;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-cyan-200: #a5f3fc;
+  --color-cyan-300: #67e8f9;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+}
+
+/* Gold buttons keep their dark lettering. */
+html.lumos :is([class*="from-[#D4AF37]"], [class*="from-amber-5"], [class*="via-[#D4AF37]"], .bg-amber-500, .bg-amber-400) {
+  --color-slate-950: #0b1220;
+  --color-slate-900: #0f172a;
+}
+
+/* Midnight-only illustrations stay as they are. */
+html.lumos .stay-dark {
+  --color-white: #ffffff;
+  --color-slate-950: #020617;
+  --color-slate-900: #0f172a;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-amber-300: #fcd34d;
+}
+
+/* Small gold text in the top bar sits on a golden background: use a deeper gold. */
+html.lumos header :is([class*="text-amber-3"], [class*="text-amber-4"]) {
+  color: #4f3604;
+}
+
+/* Brand-gold text (#D4AF37) is too light on cream: deepen it. */
+html.lumos [class*="text-[#D4AF37]"] {
+  color: #6e4c06;
+}
+
+/* Real white surfaces (QR codes, invitation card) stay white. */
+html.lumos .bg-white {
+  background-color: #ffffff;
+}
+
+html.lumos .watercolor-memory {
+  filter: saturate(0.85) contrast(0.95) brightness(1.02) sepia(0.06);
+}
+
+/* Lumos / Nox via the View Transitions API: a circle of light grows out of
+   the wand button (Lumos) or shrinks back into it (Nox). */
+html.vt-lumos::view-transition-old(root) {
+  animation: none;
+}
+html.vt-lumos::view-transition-new(root) {
+  animation: lumos-open 650ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+html.vt-nox::view-transition-new(root) {
+  animation: none;
+}
+html.vt-nox::view-transition-old(root) {
+  z-index: 2;
+  animation: lumos-close 550ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+@keyframes lumos-open {
+  from { clip-path: circle(0 at var(--lumos-x, 50%) var(--lumos-y, 0%)); }
+  to { clip-path: circle(var(--lumos-r, 150vmax) at var(--lumos-x, 50%) var(--lumos-y, 0%)); }
+}
+@keyframes lumos-close {
+  from { clip-path: circle(var(--lumos-r, 150vmax) at var(--lumos-x, 50%) var(--lumos-y, 0%)); }
+  to { clip-path: circle(0 at var(--lumos-x, 50%) var(--lumos-y, 0%)); }
+}
+html.vt-lumos-fade::view-transition-old(root),
+html.vt-lumos-fade::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+/* ---------- Expecto Patronum: the silver stag ---------- */
+.patronus-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.patronus-radiance {
+  position: absolute;
+  inset: -10%;
+  background: radial-gradient(60% 55% at 50% 55%, rgba(214, 236, 255, 0.55), rgba(160, 205, 255, 0.22) 45%, rgba(5, 14, 24, 0) 75%);
+  animation: patronus-radiance 2300ms ease-in-out forwards;
+}
+
+.patronus-stag {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: min(118vh, 150vw);
+  aspect-ratio: 440 / 340;
+  margin-top: calc(min(118vh, 150vw) * -0.42);
+  animation: patronus-run 2300ms cubic-bezier(0.45, 0.05, 0.4, 0.95) forwards;
+  will-change: transform, opacity;
+}
+
+.patronus-stag svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: patronus-bob 460ms ease-in-out infinite alternate;
+}
+
+.patronus-stag .stag-front-legs { transform-origin: 305px 182px; animation: stag-gallop-front 460ms ease-in-out infinite alternate; }
+.patronus-stag .stag-back-legs { transform-origin: 150px 182px; animation: stag-gallop-back 460ms ease-in-out infinite alternate; }
+
+.patronus-mote {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #f2f8ff;
+  box-shadow: 0 0 12px 4px rgba(170, 210, 255, 0.85);
+  opacity: 0;
+  animation: patronus-mote 1600ms ease-out forwards;
+}
+
+@keyframes patronus-run {
+  0% { transform: translateX(-80%) scale(0.9); opacity: 0; filter: blur(6px); }
+  14% { opacity: 1; filter: blur(0); }
+  62% { transform: translateX(calc(100vw - 95%)) scale(1); opacity: 1; filter: blur(0); }
+  100% { transform: translateX(calc(100vw - 70%)) scale(1.18); opacity: 0; filter: blur(14px); }
+}
+@keyframes patronus-bob {
+  from { transform: translateY(-1.5%) rotate(-1.5deg); }
+  to { transform: translateY(1.5%) rotate(1.5deg); }
+}
+@keyframes stag-gallop-front {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(14deg); }
+}
+@keyframes stag-gallop-back {
+  from { transform: rotate(16deg); }
+  to { transform: rotate(-12deg); }
+}
+@keyframes patronus-radiance {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes patronus-mote {
+  0% { opacity: 0.95; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
+}
+
+.lumos-button[aria-pressed="true"] {
+  box-shadow: 0 0 18px rgba(253, 230, 138, 0.55);
+}
+
+/* ==========================================================
+   Live magical Muhurtham clock (painted clock + motion layers)
+   ========================================================== */
+.hogwarts-clock {
+  position: relative;
+  width: 100%;
+  max-width: 26rem;
+  margin: 0 auto 1.5rem;
+  padding: 0.85rem 0 0.8rem;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(201, 160, 82, 0.45);
+  overflow: hidden;
+  background: linear-gradient(180deg, #1b120b, #0d0805);
+  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.9), 0 0 40px -18px rgba(255, 170, 70, 0.45);
+}
+
+.hc-title {
+  position: relative;
+  margin: 0 0 0.5rem;
+  padding: 0 1rem;
+  text-align: center;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(1rem, 3.8vw, 1.2rem);
+  color: #f3dfa6;
+}
+
+.hc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 520 / 572;
+}
+
+.hc-date {
+  margin: 0.55rem 0 0;
+  padding: 0 1rem;
+  text-align: center;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: rgba(255, 207, 115, 0.85);
+}
+
+.lc-gear,
+.lc-rune-sweep,
+.lc-glint,
+.lc-mote,
+.lc-spark,
+.lc-breathe,
+.lc-tick,
+.lc-flicker-a,
+.lc-flicker-b {
+  transform-box: view-box;
+}
+.lc-gear { animation: hc-spin 22s linear infinite; }
+.lc-gear.hc-turn-slow { animation-duration: 30s; }
+.lc-gear.reverse { animation-direction: reverse; }
+.lc-rune-sweep { animation: hc-spin 9s linear infinite; }
+.lc-rune-glint { animation: lc-glint-pulse 4s ease-in-out infinite; opacity: 0; }
+
+.lc-sand { animation: lc-sand-fall 0.5s linear infinite; }
+.lc-sand.slow { animation-duration: 0.8s; }
+.lc-mote { animation: lc-mote 2.6s ease-in-out infinite; opacity: 0; }
+.lc-breathe { animation: lc-breathe 3.2s ease-in-out infinite; transform-origin: center; }
+
+.lc-glint { animation: lc-sweep 5s ease-in-out infinite; }
+.lc-glint-b { animation-delay: 1.6s; }
+.lc-glint-c { animation-delay: 3.2s; }
+.lc-tick { animation: lc-tick 900ms ease-out forwards; opacity: 0; }
+
+.lc-flicker-a { animation: lc-flicker 1.7s ease-in-out infinite alternate; }
+.lc-flicker-b { animation: lc-flicker 2.3s ease-in-out infinite alternate-reverse; }
+
+.lc-digits {
+  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 31px;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums lining-nums;
+  animation: hc-flicker 2.4s ease-in-out infinite;
+}
+.lc-digits.small { font-size: 26px; }
+.lc-days {
+  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 3px;
+  fill: #ffb54d;
+  opacity: 0.85;
+}
+.lc-spark { animation: lc-spark 1.6s ease-out infinite; opacity: 0; }
+
+@keyframes hc-spin { to { transform: rotate(360deg); } }
+@keyframes hc-flicker {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.85; }
+  50% { opacity: 0.97; }
+  72% { opacity: 0.9; }
+}
+@keyframes lc-sand-fall { to { stroke-dashoffset: -6; } }
+@keyframes lc-mote {
+  0% { opacity: 0; transform: translateY(0); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(18px); }
+}
+@keyframes lc-breathe {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.6; }
+}
+@keyframes lc-sweep {
+  0% { transform: translateX(-10px); opacity: 0; }
+  15% { opacity: 1; }
+  45% { transform: translateX(110px); opacity: 0; }
+  100% { transform: translateX(110px); opacity: 0; }
+}
+@keyframes lc-tick {
+  0% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+@keyframes lc-glint-pulse {
+  0%, 70%, 100% { opacity: 0; }
+  80% { opacity: 1; }
+}
+@keyframes lc-flicker {
+  0% { opacity: 0.55; }
+  30% { opacity: 0.85; }
+  55% { opacity: 0.6; }
+  80% { opacity: 1; }
+  100% { opacity: 0.7; }
+}
+@keyframes lc-spark {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-38px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-gear, .lc-rune-sweep, .lc-rune-glint, .lc-sand, .lc-mote, .lc-breathe, .lc-glint,
+  .lc-tick, .lc-flicker-a, .lc-flicker-b, .lc-digits, .lc-spark { animation: none; }
+  .lc-spark, .lc-mote, .lc-rune-glint { opacity: 0; }
+}
+
+/* ---------- Golden Snitch & seeker ---------- */
+.snitch-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+.snitch-ball,
+.snitch-seeker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  will-change: transform;
+}
+.snitch-ball {
+  filter: drop-shadow(0 0 6px rgba(255, 210, 90, 0.85));
+}
+.snitch-seeker {
+  filter: drop-shadow(0 0 4px rgba(212, 175, 55, 0.45));
+}
+.snitch-wing {
+  transform-box: fill-box;
+  animation: snitch-flap 90ms linear infinite alternate;
+}
+.snitch-wing-l { transform-origin: right center; }
+.snitch-wing-r { transform-origin: left center; }
+.seeker-cloak,
+.seeker-scarf {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: seeker-flutter 180ms ease-in-out infinite alternate;
+}
+@keyframes snitch-flap {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0.25); }
+}
+@keyframes seeker-flutter {
+  from { transform: scaleX(1) skewY(0deg); }
+  to { transform: scaleX(1.06) skewY(-3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snitch-layer { display: none; }
+}
+
+/* ---------- Floo Network: emerald flame wipe on arrival ---------- */
+.floo-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  pointer-events: none;
+  overflow: hidden;
+}
+.floo-flames {
+  position: absolute;
+  inset: -12% 0 0;
+  background:
+    radial-gradient(60% 40% at 50% 100%, rgba(190, 255, 210, 0.9), transparent 70%),
+    linear-gradient(to top, #0b3b26 0%, #138a52 35%, #3fe08c 65%, #a7ffcf 85%, rgba(167, 255, 207, 0));
+  /* flame tongues along the leading (top) edge */
+  clip-path: polygon(0 12%, 6% 4%, 11% 10%, 17% 0, 23% 9%, 30% 3%, 36% 11%, 43% 1%, 50% 9%, 57% 2%, 63% 10%, 70% 0, 77% 8%, 83% 3%, 90% 11%, 96% 4%, 100% 9%, 100% 100%, 0 100%);
+  animation: floo-rise 560ms cubic-bezier(0.6, 0, 0.3, 1) forwards;
+}
+.floo-ember {
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: #b9ffd6;
+  box-shadow: 0 0 10px 3px rgba(63, 224, 140, 0.9);
+  animation: floo-ember 620ms ease-out forwards;
+}
+@keyframes floo-rise {
+  0% { transform: translateY(0); opacity: 1; }
+  45% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-115%); opacity: 0.9; }
+}
+@keyframes floo-ember {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-95vh); opacity: 0; }
+}
+.floo-reduced .floo-flames { animation: veil-out 300ms ease-out forwards; clip-path: none; }
+.floo-reduced .floo-ember { display: none; }
+
+/* ---------- Accio: points fly into the score badge ---------- */
+.accio-token {
+  position: fixed;
+  z-index: 130;
+  pointer-events: none;
+  offset-rotate: 0deg;
+  margin: -0.8rem 0 0 -1.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  font: 700 0.85rem/1.2 'Cinzel', 'Playfair Display', serif;
+  color: #1b1405;
+  background: radial-gradient(circle at 35% 30%, #fff3b0, #f2c14e 55%, #b8841a);
+  box-shadow: 0 0 14px rgba(242, 193, 78, 0.8);
+}
+.accio-pulse {
+  animation: accio-pulse 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes accio-pulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); text-shadow: 0 0 16px rgba(242, 193, 78, 0.9); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- Reparo: photos assemble from tiles while loading ---------- */
+.reparo-tiles {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  background: #0b1320;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+.reparo-tiles.is-done {
+  opacity: 0;
+}
+.reparo-tiles > span {
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(15, 76, 129, 0.28));
+  animation: reparo-snap 520ms cubic-bezier(0.2, 1.4, 0.4, 1) both, reparo-shimmer 1.4s 520ms ease-in-out infinite;
+}
+@keyframes reparo-snap {
+  from { transform: translate(var(--rx), var(--ry)) rotate(var(--rr)) scale(0.8); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes reparo-shimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.35); }
+}
+
+/* ---------- Alohomora: the lock clicks a quarter turn before unfolding ---------- */
+.alohomora-icon {
+  display: inline-flex;
+  transition: transform 180ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+[aria-expanded="true"] > .alohomora-icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reparo-tiles > span { animation: none; }
+  .alohomora-icon { transition: none; }
+  .accio-pulse { animation: none; }
+}

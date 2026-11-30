@@ -15,6 +15,7 @@ import {
   Search
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import { InviteSettingsPanel } from "./InviteSettingsPanel";
 
 export const UserMasterManager = () => {
   const { users, addUser, deleteUser, autoGenerateUsersFromInvitees, weddingDetails, currentUser, notify } = useWedding();
@@ -164,6 +165,9 @@ export const UserMasterManager = () => {
         </div>
       </div>
 
+      {/* Guest self-registration (invitation code) */}
+      <InviteSettingsPanel />
+
       {/* Search Bar */}
       <div className="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800 flex items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
@@ -232,7 +236,9 @@ export const UserMasterManager = () => {
 
                   {/* Password */}
                   <td className="p-3.5 font-mono text-amber-300 font-semibold">
-                    {u.password || <span className="text-slate-500 font-sans font-normal">—</span>}
+                    {u.password || (
+                      <span className="text-slate-500 font-sans font-normal">{u.selfRegistered ? "chosen by guest" : "—"}</span>
+                    )}
                   </td>
 
                   {/* Room / Table */}

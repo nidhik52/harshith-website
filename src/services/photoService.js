@@ -85,7 +85,7 @@ export class DuplicatePhotoError extends Error {
  */
 export const uploadPhoto = async (
   { db, storage },
-  { file, title, category, caption, uploadedBy },
+  { file, title, category, caption, uploadedBy, uploaderName },
   { onProgress, onTask } = {}
 ) => {
   const problem = validateImageFile(file);
@@ -105,7 +105,8 @@ export const uploadPhoto = async (
     // Lets the "Download" button save the file instead of navigating to it.
     contentDisposition: `attachment; filename="${fileName}"`,
     cacheControl: "public, max-age=31536000, immutable",
-    customMetadata: { photoId: photoRef.id, contentHash }
+    // uploadedBy lets Storage rules allow guests to delete only their own files.
+    customMetadata: { photoId: photoRef.id, contentHash, uploadedBy: uploadedBy || "" }
   });
   onTask?.(task);
 
@@ -131,7 +132,8 @@ export const uploadPhoto = async (
       contentType: file.type,
       size: file.size,
       fileName,
-      uploadedBy: uploadedBy || null
+      uploadedBy: uploadedBy || null,
+      uploaderName: String(uploaderName || "").slice(0, 120)
     });
     await setDoc(photoRef, { ...photo, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     return { id: photoRef.id, ...photo };
@@ -210,10 +212,10 @@ export const buildLinkPhoto = ({ url, title, category, caption }) => {
   return { ...base, source: "url", url: trimmed };
 };
 
-export const addLinkPhoto = async (db, input, uploadedBy) => {
+export const addLinkPhoto = async (db, input, uploadedBy, uploaderName = "") => {
   const photo = buildLinkPhoto(input);
   const photoRef = doc(collection(db, COL.photos));
-  await setDoc(photoRef, sanitize({ ...photo, uploadedBy: uploadedBy || null, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  await setDoc(photoRef, sanitize({ ...photo, uploadedBy: uploadedBy || null, uploaderName: String(uploaderName).slice(0, 120), createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
   return { id: photoRef.id, ...photo };
 };
 

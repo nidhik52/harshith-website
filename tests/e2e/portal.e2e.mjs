@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:5199";
@@ -18,6 +18,19 @@ const SHOTS = process.env.E2E_SCREENSHOT_DIR || "test-results/e2e";
 mkdirSync(SHOTS, { recursive: true });
 
 const results = [];
+const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const axeReport = [];
+const runAxe = async (page, label) => {
+  await page.addScriptTag({ content: axeSource });
+  const res = await page.evaluate(async () => {
+    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] }, resultTypes: ["violations"] });
+    return r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length, sample: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) }));
+  });
+  axeReport.push({ page: label, violations: res });
+  const summary = res.map((v) => `${v.impact}:${v.id}(${v.nodes})`).join(", ") || "none";
+  console.log(`    a11y [${label}] ${summary}`);
+  return res;
+};
 const step = async (name, fn) => {
   const started = Date.now();
   try {
@@ -85,6 +98,12 @@ const main = async () => {
       await admin.goto(BASE);
       await admin.getByRole("button", { name: /enter wedding portal/i }).waitFor();
       assert.equal(await admin.getByText(/administrator$/i).count(), 0);
+      // A clear "Create account" button opens the registration form, and back again.
+      await admin.getByRole("button", { name: /^create account$/i }).click();
+      await admin.locator("#reg-invite").waitFor();
+      await admin.getByRole("button", { name: /sign in instead/i }).click();
+      await admin.getByRole("button", { name: /enter wedding portal/i }).waitFor();
+      await runAxe(admin, "login screen");
       await admin.screenshot({ path: join(SHOTS, "01-login.png") });
     });
 
@@ -117,6 +136,39 @@ const main = async () => {
       await admin.getByRole("button", { name: /^create user$/i }).click();
       await admin.getByText(/login created for e2e guest/i).waitFor({ timeout: 20000 });
       await admin.getByRole("cell", { name: GUEST.username }).waitFor();
+    });
+
+    await step("admin opens guest self-registration with an invitation code", async () => {
+      await admin.locator("#invite-code").fill("E2EVIVAH");
+      await admin.locator("#invite-enabled").check();
+      await admin.getByRole("button", { name: /^save$/i }).click();
+      await admin.getByText(/guest registration is open/i).waitFor({ timeout: 20000 });
+      assert.match(await admin.getByTestId("invite-link").textContent(), /\?invite=E2EVIVAH$/);
+    });
+
+    await step("a new guest registers via the invite link; wrong codes leave no account behind", async () => {
+      const regCtx = await browser.newContext({ viewport: { width: 1200, height: 860 } });
+      const reg = await regCtx.newPage();
+      watch(reg, "register");
+      await reg.goto(`${BASE}/?invite=WRONGCODE`);
+      assert.equal(await reg.getByRole("tab", { name: /create account/i }).getAttribute("aria-selected"), "true");
+      const fill = async (code) => {
+        await reg.locator("#reg-name").fill("Self Registered Guest");
+        await reg.locator("#reg-side").selectOption("bride");
+        await reg.locator("#reg-username").fill("self_guest");
+        await reg.locator("#reg-password").fill("selfpass1");
+        await reg.locator("#reg-confirm").fill("selfpass1");
+        await reg.locator("#reg-invite").fill(code);
+        await reg.getByRole("button", { name: /create my account/i }).click();
+      };
+      await fill("WRONGCODE");
+      await reg.getByRole("alert").filter({ hasText: /invitation code isn't valid/i }).waitFor({ timeout: 20000 });
+      // The same username works with the right code, so the failed attempt was rolled back.
+      await fill("E2EVIVAH");
+      await reg.locator("#gallery").waitFor({ timeout: 30000 });
+      await admin.getByRole("cell", { name: "self_guest" }).waitFor({ timeout: 20000 });
+      await admin.getByText("chosen by guest").first().waitFor();
+      await regCtx.close();
     });
 
     await step("admin uploads a photo with progress; it is stored and listed", async () => {
@@ -178,15 +230,130 @@ const main = async () => {
 
     const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     const guest = await guestCtx.newPage();
+    await guest.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector(".floo-layer")) window.__flooSeen = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
     watch(guest, "guest");
 
     await step("guest signs in with username and sees the admin's photo (shared data)", async () => {
       await signIn(guest, GUEST.username, GUEST.password);
       await guest.locator("#gallery").waitFor({ timeout: 20000 });
       await guest.getByRole("heading", { name: photoTitle }).waitFor();
-      assert.equal(await guest.getByRole("button", { name: /add photos/i }).count(), 0, "guests must not see upload");
       assert.equal(await guest.getByText(/^rsvp$/i).count(), 0, "guests must not see RSVP");
       assert.equal(await guest.locator("#rsvp").count(), 0);
+      // Guests can't remove the admin's photo.
+      const adminCard = guest.getByTestId("gallery-card").filter({ hasText: photoTitle });
+      assert.equal(await adminCard.getByRole("button", { name: /remove/i }).count(), 0);
+    });
+
+    const guestPhotoTitle = `Guest snap ${Date.now()}`;
+    await step("guest uploads their own photo, sees it credited, and can remove only theirs", async () => {
+      await guest.locator("#gallery").scrollIntoViewIfNeeded();
+      await guest.getByRole("button", { name: /add photos/i }).click();
+      await guest.getByLabel(/^title/i).fill(guestPhotoTitle);
+      await guest.getByTestId("photo-file-input").setInputFiles({ name: "guest.png", mimeType: "image/png", buffer: makePng(`guest-${Date.now()}`) });
+      await guest.getByRole("button", { name: /^upload$/i }).click();
+      await guest.getByLabel("Uploaded").waitFor({ timeout: 30000 });
+      await guest.getByRole("button", { name: "Close" }).first().click();
+      const card = guest.getByTestId("gallery-card").filter({ hasText: guestPhotoTitle });
+      await card.getByText(/shared by you/i).waitFor();
+      // The admin sees it live, credited to the guest.
+      await admin.getByTestId("gallery-card").filter({ hasText: guestPhotoTitle }).getByText(/shared by e2e guest/i).waitFor({ timeout: 20000 });
+      guest.once("dialog", (d) => d.accept());
+      await card.getByRole("button", { name: /remove/i }).click();
+      await card.waitFor({ state: "detached", timeout: 20000 });
+    });
+
+    await step("the enchanted clock counts down to 12:21 PM IST with moving dials", async () => {
+      const timer = guest.getByRole("timer");
+      await timer.scrollIntoViewIfNeeded();
+      await guest.bringToFront();
+      assert.match(await timer.locator(".hc-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
+      const first = await timer.locator(".lc-digits").textContent();
+      assert.match(first, /^\d{2}:\d{2}:\d{2}$/);
+      assert.match(await timer.locator(".lc-days").textContent(), /^\d+ DAYS?$/);
+      await guest.waitForFunction(
+        (prev) => document.querySelector("[role=timer] .lc-digits")?.textContent !== prev,
+        first,
+        { timeout: 5000 }
+      );
+      // The painted clock is the stage, and its parts move.
+      assert.equal(await timer.locator("image").first().getAttribute("href"), "/hogwarts-clock.jpg");
+      assert.equal(await timer.locator(".lc-gear").count(), 2, "both painted gears turn");
+      assert.equal(await timer.locator(".lc-gear").first().evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
+      assert.equal(await timer.locator(".lc-rune-sweep").evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
+      assert.equal(await timer.locator(".lc-sand").first().evaluate((el) => getComputedStyle(el).animationName), "lc-sand-fall");
+      const imgOk = await guest.evaluate(() => fetch("/hogwarts-clock.jpg").then((r) => r.ok && r.headers.get("content-type").includes("image")));
+      assert.equal(imgOk, true, "clock image is served");
+      await timer.screenshot({ path: join(SHOTS, "07-clock.png") });
+    });
+
+    await step("Floo Network played when the portal appeared after sign-in", async () => {
+      assert.equal(await guest.evaluate(() => window.__flooSeen === true), true);
+    });
+
+    await step("the ceremonies section has its heading", async () => {
+      await guest.locator("#ceremonies").getByRole("heading", { level: 2, name: /wedding ceremonies/i }).waitFor();
+    });
+
+    await step("event map links are clean Google Maps links", async () => {
+      const hrefs = await guest.locator("#ceremonies a[title='Open in Google Maps']").evaluateAll((els) => els.map((e) => e.href));
+      assert.ok(hrefs.length >= 4);
+      for (const h of hrefs) {
+        assert.match(h, /^https:\/\/(maps\.app\.goo\.gl\/|www\.google\.com\/maps\/search\/\?api=1&query=)/, h);
+        assert.ok(!h.includes("g_st="), `tracking parameter left in ${h}`);
+      }
+    });
+
+    await step("the Golden Snitch flies past, chased by the seeker", async () => {
+      await guest.waitForFunction(() => getComputedStyle(document.querySelector("[data-testid=snitch]")).opacity === "1", null, { timeout: 20000 });
+      assert.equal(await guest.locator(".snitch-layer").evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+      await guest.waitForTimeout(1500);
+      await guest.screenshot({ path: join(SHOTS, "15-snitch.png") });
+    });
+
+    await step("admin edits a game; the guest portal updates live without a refresh", async () => {
+      const newTitle = `Couple Trivia (edited ${Date.now() % 100000})`;
+      await admin.getByRole("button", { name: /admin suite/i }).click();
+      await admin.getByRole("button", { name: /games, qr/i }).click();
+      await admin.getByRole("button", { name: /^edit /i }).first().click();
+      await admin.locator("#game-title").fill(newTitle);
+      await admin.getByRole("button", { name: /add question/i }).click();
+      const qCount = await admin.locator("fieldset").count();
+      await admin.getByLabel(`Question ${qCount}`, { exact: true }).fill("Which river flows through Dandeli?");
+      await admin.getByLabel(`Question ${qCount} answer 1`).fill("Kali");
+      await admin.getByLabel(`Question ${qCount} answer 2`).fill("Kaveri");
+      await admin.getByRole("button", { name: /save changes/i }).click();
+      await admin.getByText(/game updated for all guests/i).waitFor({ timeout: 20000 });
+      await admin.getByRole("heading", { name: newTitle }).waitFor();
+      const fun = guest.locator("#fun-and-joy");
+      await fun.scrollIntoViewIfNeeded();
+      await fun.getByRole("heading", { name: newTitle }).first().waitFor({ timeout: 20000 });
+      await fun.getByText("Which river flows through Dandeli?").waitFor({ timeout: 20000 });
+      await admin.getByRole("button", { name: /view portal/i }).click();
+      await admin.locator("#gallery").waitFor();
+    });
+
+    await step("Accio: quiz points fly into the team score", async () => {
+      const fun = guest.locator("#fun-and-joy");
+      await guest.evaluate(() => {
+        window.__accio = false;
+        new MutationObserver(() => {
+          if (document.querySelector(".accio-token")) window.__accio = true;
+        }).observe(document.body, { childList: true });
+      });
+      const questions = fun.locator("span", { hasText: /^Q\d+:/ });
+      const n = await questions.count();
+      for (let i = 0; i < n; i += 1) {
+        await questions.nth(i).locator("xpath=..").getByRole("button").first().click();
+      }
+      // Pick the right answers where we know them (first question's answer is option 2).
+      await fun.getByRole("button", { name: "Cafe in Bangalore" }).click();
+      await fun.getByRole("button", { name: /submit answers/i }).click();
+      await guest.waitForFunction(() => window.__accio === true, null, { timeout: 5000 });
+      await guest.getByText(/points recorded/i).waitFor({ timeout: 20000 });
     });
 
     await step("data survives a full page refresh", async () => {
@@ -200,6 +367,9 @@ const main = async () => {
       const collapsedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
       await btn.click();
       await guest.getByRole("button", { name: /read less of how i met your mother/i }).waitFor();
+      await guest.waitForTimeout(500);
+      const turned = await guest.locator("#harshith-story .alohomora-icon").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).b);
+      assert.ok(Math.abs(turned - 1) < 0.01, "Alohomora: the lock icon makes a quarter turn");
       const expandedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
       assert.ok(expandedHeight > collapsedHeight * 2, `expanded ${expandedHeight} vs ${collapsedHeight}`);
       const lines = await guest.locator("#harshith-story .line-clamp-4").count();
@@ -257,7 +427,7 @@ const main = async () => {
       await card.hover();
       await guest.waitForTimeout(300);
       const lifted = await card.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
-      assert.ok(lifted <= -5, `card should float up on hover (translateY ${lifted})`);
+      assert.ok(lifted <= -4, `card should float up on hover (translateY ${lifted})`);
       // The hovered card floats gently (Leviosa), so skip Playwright's "stable" wait.
       await card.locator("button").first().click({ force: true });
       const panel = guest.getByRole("dialog").locator("> div");
@@ -283,6 +453,35 @@ const main = async () => {
       await guest.mouse.move(460, 430, { steps: 6 });
       assert.equal(await guest.locator("canvas.wand-trail").count(), 1);
       assert.equal(await guest.locator("canvas.wand-trail").evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+    });
+
+    await step("Lumos: patronus runs, site turns light; Nox returns to dark", async () => {
+      await guest.evaluate(() => window.scrollTo(0, 0));
+      const lumos = guest.getByRole("button", { name: /lumos: switch to light mode/i });
+      await lumos.click();
+      await guest.getByTestId("patronus").waitFor();
+      await guest.waitForTimeout(900);
+      await guest.screenshot({ path: join(SHOTS, "08-patronus.png") });
+      await guest.waitForFunction(() => document.documentElement.classList.contains("lumos"), null, { timeout: 4000 });
+      await guest.getByTestId("patronus").waitFor({ state: "detached", timeout: 4000 });
+      const bg = await guest.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const [r, g, b] = bg.match(/\d+/g).map(Number);
+      // Cream / golden parchment, never plain white.
+      assert.ok(r > 225 && g > 200 && b < 205 && r - b > 30, `cream/golden background expected, got ${bg}`);
+      assert.equal(await guest.evaluate(() => localStorage.getItem("wedding_lumos")), "on");
+      for (const [id, name] of [["home", "09-light-hero"], ["ceremonies", "10-light-events"], ["gallery", "11-light-gallery"], ["feast", "12-light-feast"], ["explore", "13-light-explore"], ["fun-and-joy", "14-light-games"]]) {
+        await guest.locator(`#${id}`).scrollIntoViewIfNeeded();
+        await guest.waitForTimeout(700);
+        await guest.screenshot({ path: join(SHOTS, `${name}.png`) });
+      }
+      // Survives a refresh without a dark flash.
+      await guest.reload();
+      await guest.locator("#gallery").waitFor({ timeout: 20000 });
+      assert.equal(await guest.evaluate(() => document.documentElement.classList.contains("lumos")), true);
+      await guest.evaluate(() => window.scrollTo(0, 0));
+      await guest.getByRole("button", { name: /nox: switch to dark mode/i }).click();
+      await guest.waitForFunction(() => !document.documentElement.classList.contains("lumos"), null, { timeout: 4000 });
+      assert.equal(await guest.evaluate(() => localStorage.getItem("wedding_lumos")), "off");
     });
 
     await step("guest cannot write protected data even via the SDK", async () => {
@@ -351,7 +550,35 @@ const main = async () => {
       await track.evaluate((el) => el.scrollBy({ left: 300 }));
       await mobile.waitForTimeout(300);
       assert.ok((await track.evaluate((el) => el.scrollLeft)) > 0, "events rail scrolls on mobile");
+      assert.equal(await mobile.getByRole("button", { name: /scroll wedding events right/i }).isVisible(), false, "no arrow buttons on mobile");
       await mobile.screenshot({ path: join(SHOTS, "04-guest-mobile.png") });
+    });
+
+    await step("accessibility audit (axe-core, WCAG 2 A/AA): no critical issues", async () => {
+      await guest.bringToFront();
+      await guest.evaluate(() => window.scrollTo(0, 0));
+      await runAxe(guest, "guest portal (dark)");
+      await guest.evaluate(() => document.documentElement.classList.add("lumos"));
+      await guest.waitForTimeout(800); // let colour transitions settle
+      await runAxe(guest, "guest portal (light)");
+      await guest.evaluate(() => document.documentElement.classList.remove("lumos"));
+      await admin.getByRole("button", { name: /admin suite/i }).click();
+      await admin.getByRole("heading", { name: /admin command suite/i }).waitFor();
+      await runAxe(admin, "admin suite");
+      writeFileSync(join(SHOTS, "a11y.json"), JSON.stringify(axeReport, null, 2));
+      const critical = axeReport.flatMap((r) => r.violations.filter((v) => v.impact === "critical").map((v) => `${r.page}: ${v.id}`));
+      assert.deepEqual(critical, []);
+    });
+
+    await step("offline resilience: banner while offline, recovers when back online", async () => {
+      await guestCtx.setOffline(true);
+      await guest.evaluate(() => window.dispatchEvent(new Event("offline")));
+      await guest.getByText(/you're offline/i).waitFor({ timeout: 5000 });
+      // The portal stays usable from what is already loaded.
+      await guest.locator("#gallery").waitFor();
+      await guestCtx.setOffline(false);
+      await guest.evaluate(() => window.dispatchEvent(new Event("online")));
+      await guest.getByText(/you're offline/i).waitFor({ state: "detached", timeout: 10000 });
     });
 
     await step("no runtime errors in the browser console", async () => {

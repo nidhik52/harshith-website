@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut,
   sendEmailVerification
 } from "firebase/auth";
@@ -19,6 +20,7 @@ import {
   subscribeCollection,
   subscribePhotos,
   subscribeSite,
+  subscribeDoc,
   upsertDoc,
   createDoc,
   patchDoc,
@@ -37,7 +39,13 @@ import {
   ensureBootstrapAdminProfile,
   updateMemberProfile,
   revokeMember,
-  generatePassword
+  generatePassword,
+  validateNewAccount,
+  normalizeUsername,
+  normalizeInviteCode,
+  writeSelfRegisteredMember,
+  saveInviteSettings as saveInviteSettingsDb,
+  INVITE_DOC
 } from "../services/accounts";
 import {
   uploadPhoto as uploadPhotoToStorage,
@@ -128,6 +136,7 @@ export const WeddingProvider = ({ children }) => {
   const [finances, setFinances] = useState([]);
   const [members, setMembers] = useState([]);
   const [memberSecrets, setMemberSecrets] = useState([]);
+  const [inviteSettings, setInviteSettings] = useState(null);
   const [loaded, setLoaded] = useState({});
   const [dataError, setDataError] = useState("");
   const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
@@ -231,12 +240,60 @@ export const WeddingProvider = ({ children }) => {
     [fb]
   );
 
+  // While a guest is registering, the auth listener waits until their
+  // member profile has been written (or the attempt rolled back).
+  const registeringRef = useRef(false);
+
   useEffect(() => {
     if (!fb) return undefined;
     return onAuthStateChanged(fb.auth, (user) => {
+      if (registeringRef.current) return;
       resolveMember(user);
     });
   }, [fb, resolveMember]);
+
+  /** Guest self-registration with an invitation code. */
+  const registerGuest = useCallback(
+    async (input) => {
+      if (!fb) return { success: false, message: "The wedding portal backend is not configured yet." };
+      const problem = validateNewAccount(input);
+      if (problem) return { success: false, message: problem };
+      if (!normalizeInviteCode(input.inviteCode)) return { success: false, message: "Please enter the invitation code shared with you." };
+      registeringRef.current = true;
+      let credential;
+      try {
+        credential = await createUserWithEmailAndPassword(
+          fb.auth,
+          toAuthEmail(normalizeUsername(input.username)),
+          String(input.password).trim()
+        );
+      } catch (error) {
+        registeringRef.current = false;
+        const message =
+          error?.code === "auth/email-already-in-use"
+            ? "That username is already taken. Please choose another one."
+            : error?.code === "auth/weak-password"
+              ? "Please choose a password with at least 6 characters."
+              : loginErrorMessage(error);
+        return { success: false, message };
+      }
+      try {
+        await writeSelfRegisteredMember(fb.db, credential.user, input);
+      } catch {
+        // Wrong code or registration closed: remove the half-created login.
+        await credential.user.delete().catch(() => signOut(fb.auth).catch(() => {}));
+        registeringRef.current = false;
+        return {
+          success: false,
+          message: "That invitation code isn't valid, or registration is closed. Please check with the family."
+        };
+      }
+      registeringRef.current = false;
+      await resolveMember(credential.user);
+      return { success: true };
+    },
+    [fb, resolveMember]
+  );
 
   const login = useCallback(
     async (username, password) => {
@@ -298,7 +355,8 @@ export const WeddingProvider = ({ children }) => {
         subscribeCollection(fb.db, COL.invitees, setInvitees, onError("invitees"), (a, b) => b.createdAtMs - a.createdAtMs),
         subscribeCollection(fb.db, COL.finances, setFinances, onError("finances"), (a, b) => b.createdAtMs - a.createdAtMs),
         subscribeCollection(fb.db, COL.members, setMembers, onError("members"), (a, b) => b.createdAtMs - a.createdAtMs),
-        subscribeCollection(fb.db, COL.memberSecrets, setMemberSecrets, onError("memberSecrets"))
+        subscribeCollection(fb.db, COL.memberSecrets, setMemberSecrets, onError("memberSecrets")),
+        subscribeDoc(fb.db, INVITE_DOC, setInviteSettings, onError("invite"))
       );
     }
     return () => unsubs.forEach((unsub) => unsub());
@@ -318,10 +376,13 @@ export const WeddingProvider = ({ children }) => {
   }, [fb, isAdmin, dataLoading, isSeeded, hasLegacyData, currentUser, guard]);
 
   // Until the database is seeded, show the bundled content read-only.
-  const weddingDetails = useMemo(
-    () => ({ ...WEDDING_DETAILS, ...(site[SITE_DOCS.details] || {}) }),
-    [site]
-  );
+  const weddingDetails = useMemo(() => {
+    const merged = { ...WEDDING_DETAILS, ...(site[SITE_DOCS.details] || {}) };
+    // Content published before the Muhurtham time was corrected to 12:21 PM.
+    if (merged.displayDates === "Sunday, 13 December 2026 • 12:30 PM") merged.displayDates = WEDDING_DETAILS.displayDates;
+    if (merged.weddingDate === "2026-12-13T12:30:00") merged.weddingDate = WEDDING_DETAILS.weddingDate;
+    return merged;
+  }, [site]);
   const events = isSeeded || dbEvents.length ? dbEvents : INITIAL_EVENTS;
   const photos = isSeeded || dbPhotos.length ? dbPhotos : INITIAL_PHOTOS;
   const gameRounds = isSeeded || dbRounds.length ? dbRounds : INITIAL_GAME_ROUNDS;
@@ -360,10 +421,17 @@ export const WeddingProvider = ({ children }) => {
 
   // ---------- Photos ----------
   const uploadPhoto = (file, meta, callbacks) =>
-    uploadPhotoToStorage(fb, { ...meta, file, uploadedBy: currentUser?.uid }, callbacks);
+    uploadPhotoToStorage(
+      fb,
+      { ...meta, file, uploadedBy: currentUser?.uid, uploaderName: currentUser?.name || currentUser?.username || "" },
+      callbacks
+    );
 
   const addPhoto = (photo) =>
-    guard(() => addLinkPhoto(db, photo, currentUser?.uid), { success: "Photo added to the gallery.", rethrow: true });
+    guard(() => addLinkPhoto(db, photo, currentUser?.uid, currentUser?.name || currentUser?.username || ""), {
+      success: "Photo added to the gallery.",
+      rethrow: true
+    });
 
   const deletePhoto = (idOrPhoto) => {
     const photo = typeof idOrPhoto === "string" ? photos.find((p) => p.id === idOrPhoto) : idOrPhoto;
@@ -391,24 +459,46 @@ export const WeddingProvider = ({ children }) => {
 
   const awardTeamPoints = (side, points) => guard(() => addTeamBonus(db, side, points));
 
-  const addGameRound = (round) => {
+  // Games are shared documents: every guest's portal updates live when they change.
+  const normalizeQuestions = (questions) =>
+    (Array.isArray(questions) ? questions : [])
+      .map((q) => {
+        const options = (q.options || []).map((o) => String(o || "").trim().slice(0, 200));
+        return {
+          q: String(q.q || "").trim().slice(0, 300),
+          options,
+          correct: Math.min(Math.max(0, Number(q.correct) || 0), Math.max(0, options.length - 1))
+        };
+      })
+      .filter((q) => q.q && q.options.filter(Boolean).length >= 2);
+
+  const gameFields = (round) => ({
+    title: String(round.title || "").trim().slice(0, 140),
+    category: round.category || "Interactive Challenge",
+    desc: String(round.desc || "").trim().slice(0, 1000),
+    pointsPerWin: Math.min(100, Math.max(1, Number(round.pointsPerWin) || 20)),
+    status: ["Active", "Upcoming", "Completed"].includes(round.status) ? round.status : "Upcoming",
+    questions: normalizeQuestions(round.questions)
+  });
+
+  const addGameRound = async (round) => {
     const id = `gm-${Date.now()}`;
     const item = {
       id,
-      title: round.title,
-      category: round.category || "Interactive Challenge",
-      desc: round.desc || "",
-      pointsPerWin: Number(round.pointsPerWin) || 20,
-      status: round.status || "Upcoming",
+      ...gameFields(round),
       winnerSide: null,
       qrCodeData: `${window.location.origin}/#fun-and-joy`,
       order: Date.now()
     };
-    guard(() => createDoc(db, COL.gameRounds, id, item));
+    await guard(() => createDoc(db, COL.gameRounds, id, item), { success: `"${item.title}" is live for all guests.`, rethrow: true });
     return item;
   };
 
-  const updateGameRound = (id, fields) => guard(() => patchDoc(db, COL.gameRounds, id, fields));
+  const updateGameRound = (id, fields) => {
+    const { id: _id, createdAtMs: _c, ...rest } = fields;
+    const data = "title" in rest ? { ...rest, ...gameFields(rest) } : rest;
+    return guard(() => upsertDoc(db, COL.gameRounds, id, data), { success: "Game updated for all guests.", rethrow: true });
+  };
   const deleteGameRound = (id) => guard(() => removeDoc(db, COL.gameRounds, id));
 
   // ---------- Invitees ----------
@@ -508,6 +598,9 @@ export const WeddingProvider = ({ children }) => {
     return guard(() => revokeMember(db, id), { success: "Access revoked." });
   };
 
+  const saveInviteSettings = (settings) =>
+    guard(() => saveInviteSettingsDb(db, settings), { success: settings.enabled ? "Guest registration is open." : "Guest registration is closed.", rethrow: true });
+
   const createAccountRaw = (input) => createMemberAccount(db, input, currentUser?.uid);
 
   const autoGenerateUsersFromInvitees = async () => {
@@ -572,6 +665,9 @@ export const WeddingProvider = ({ children }) => {
     isAdmin,
     login,
     logout,
+    registerGuest,
+    inviteSettings,
+    saveInviteSettings,
     registeredUser,
     players,
     gameRounds,

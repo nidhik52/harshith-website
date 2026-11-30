@@ -112,3 +112,60 @@ export const evanesco = (el) =>
     anim.onfinish = () => resolve(anim);
     anim.oncancel = () => resolve(anim);
   });
+
+// ---------- Accio ----------
+// Pulls a small token (e.g. "+30") along a curved path from `fromEl` into
+// `toEl`, then pulses the target like a badge receiving it.
+export const accio = (fromEl, toEl, label) => {
+  if (!fromEl || !toEl) return;
+  const pulse = () => {
+    toEl.classList.remove("accio-pulse");
+    void toEl.offsetWidth;
+    toEl.classList.add("accio-pulse");
+  };
+  if (prefersReducedMotion()) {
+    pulse();
+    return;
+  }
+  const a = fromEl.getBoundingClientRect();
+  const b = toEl.getBoundingClientRect();
+  const x0 = a.left + a.width / 2;
+  const y0 = a.top + a.height / 2;
+  const dx = b.left + b.width / 2 - x0;
+  const dy = b.top + b.height / 2 - y0;
+  const token = document.createElement("span");
+  token.className = "accio-token";
+  token.textContent = label;
+  token.setAttribute("aria-hidden", "true");
+  token.style.left = `${x0}px`;
+  token.style.top = `${y0}px`;
+  const lift = Math.min(-80, dy - 120);
+  token.style.offsetPath = `path("M 0 0 Q ${dx * 0.35} ${lift} ${dx} ${dy}")`;
+  document.body.appendChild(token);
+  const anim = token.animate(
+    [
+      { offsetDistance: "0%", transform: "scale(1)", opacity: 1 },
+      { offsetDistance: "100%", transform: "scale(0.55)", opacity: 0.9 }
+    ],
+    { duration: 520, easing: "cubic-bezier(0.5, 0, 0.3, 1)", fill: "forwards" }
+  );
+  anim.onfinish = () => {
+    token.remove();
+    pulse();
+  };
+};
+
+// ---------- Floo Network ----------
+// Emerald flames sweep up over the viewport and part from the bottom while
+// the portal renders underneath. Returns after the wipe.
+export const flooWipe = () => {
+  if (typeof document === "undefined" || document.querySelector(".floo-layer")) return;
+  const layer = document.createElement("div");
+  layer.className = prefersReducedMotion() ? "floo-layer floo-reduced" : "floo-layer";
+  layer.setAttribute("aria-hidden", "true");
+  layer.innerHTML =
+    '<div class="floo-flames"></div>' +
+    Array.from({ length: 14 }, (_, i) => `<span class="floo-ember" style="left:${4 + ((i * 37) % 92)}%;animation-delay:${(i % 5) * 50}ms"></span>`).join("");
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 900);
+};

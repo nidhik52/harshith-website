@@ -117,10 +117,38 @@ describe("guests", () => {
     await assertFails(setDoc(doc(db, "members/guest1"), { name: "Guest One", role: "admin" }));
   });
 
-  it("cannot upload or delete gallery files", async () => {
+  it("can upload their own photos, tagged with their uid, but not as someone else", async () => {
     const storage = guest().storage();
-    await assertFails(uploadBytes(ref(storage, "gallery/ph-2/a.png"), PNG, { contentType: "image/png" }));
-    await assertFails(deleteObject(ref(storage, "gallery/ph-9/seed.png")));
+    const mine = { contentType: "image/png", customMetadata: { uploadedBy: "guest1" } };
+    await assertSucceeds(uploadBytes(ref(storage, "gallery/g1photo/a.png"), PNG, mine));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo2/a.png"), PNG, { contentType: "image/png" }));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo3/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "guest2" } }));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo4/a.html"), PNG, { contentType: "text/html", customMetadata: { uploadedBy: "guest1" } }));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo5/big.png"), new Uint8Array(15 * 1024 * 1024 + 1), mine));
+    // Strangers who are not on the guest list still cannot upload.
+    await assertFails(uploadBytes(ref(stranger().storage(), "gallery/s/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "stranger" } }));
+  });
+
+  it("can delete only the gallery files they uploaded", async () => {
+    await uploadBytes(ref(guest().storage(), "gallery/g1own/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "guest1" } });
+    await assertFails(deleteObject(ref(otherGuest().storage(), "gallery/g1own/a.png")));
+    await assertFails(deleteObject(ref(guest().storage(), "gallery/ph-9/seed.png"))); // admin's file
+    await assertSucceeds(deleteObject(ref(guest().storage(), "gallery/g1own/a.png")));
+  });
+
+  it("can share photo records credited to themselves and remove only their own", async () => {
+    const db = guest().firestore();
+    const photo = { title: "Haldi fun", url: "https://example.com/h.jpg", source: "url", uploadedBy: "guest1", uploaderName: "Guest One" };
+    await assertSucceeds(setDoc(doc(db, "photos/g1-photo"), photo));
+    await assertFails(setDoc(doc(db, "photos/g1-fake"), { ...photo, uploadedBy: "guest2" }));
+    await assertFails(setDoc(doc(db, "photos/g1-anon"), { title: "x", url: "https://example.com/x.jpg" }));
+    await assertFails(setDoc(doc(db, "photos/g1-path"), { ...photo, source: "storage", storagePath: "gallery/other-id/a.png" }));
+    await assertSucceeds(setDoc(doc(db, "photos/g1-stored"), { ...photo, source: "storage", storagePath: "gallery/g1-stored/a.png" }));
+    // No editing after sharing, and no deleting other people's photos.
+    await assertFails(updateDoc(doc(db, "photos/g1-photo"), { title: "renamed" }));
+    await assertFails(deleteDoc(doc(otherGuest().firestore(), "photos/g1-photo")));
+    await assertFails(deleteDoc(doc(db, "photos/ph-1")));
+    await assertSucceeds(deleteDoc(doc(db, "photos/g1-photo")));
   });
 
   it("can record exactly one quiz result per round for themselves, capped at 100 points", async () => {
@@ -203,6 +231,64 @@ describe("administrators", () => {
   it("unknown collections are closed to everyone", async () => {
     await assertFails(setDoc(doc(memberAdmin().firestore(), "random/x"), { a: 1 }));
     await assertFails(getDoc(doc(guest().firestore(), "random/x")));
+  });
+});
+
+describe("guest self-registration", () => {
+  const newbie = () => env.authenticatedContext("newbie", { email: "newbie@guests.example" });
+  const profile = {
+    username: "newbie",
+    email: "newbie@guests.example",
+    name: "New Guest",
+    role: "guest",
+    side: "groom",
+    phone: "9999999999",
+    avatar: "🌊",
+    assignedRoom: "To be allocated",
+    selfRegistered: true,
+    inviteCode: "VIVAH26"
+  };
+  const openRegistration = (enabled = true) =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "config/invite"), { enabled, code: "VIVAH26" }));
+
+  it("is impossible until an admin opens registration", async () => {
+    await assertFails(setDoc(doc(newbie().firestore(), "members/newbie"), profile));
+  });
+
+  it("works with the right invitation code and grants guest access", async () => {
+    await openRegistration();
+    const db = newbie().firestore();
+    await assertSucceeds(setDoc(doc(db, "members/newbie"), profile));
+    await assertSucceeds(getDocs(collection(db, "events")));
+    await assertFails(getDocs(collection(db, "invitees")));
+  });
+
+  it("rejects wrong codes, closed registration, admin roles and other people's ids", async () => {
+    await openRegistration();
+    const db = newbie().firestore();
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, inviteCode: "WRONG1" }));
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, role: "admin" }));
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, email: "someone@else.com" }));
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, extra: "field" }));
+    await assertFails(setDoc(doc(db, "members/someone-else"), profile));
+    await openRegistration(false);
+    await assertFails(setDoc(doc(db, "members/newbie"), profile));
+  });
+
+  it("keeps the invitation code private and admin-managed", async () => {
+    await openRegistration();
+    await assertFails(getDoc(doc(guest().firestore(), "config/invite")));
+    await assertFails(getDoc(doc(newbie().firestore(), "config/invite")));
+    await assertFails(setDoc(doc(guest().firestore(), "config/invite"), { enabled: true, code: "MINE" }));
+    await assertSucceeds(setDoc(doc(memberAdmin().firestore(), "config/invite"), { enabled: true, code: "NEW123" }));
+    await assertSucceeds(getDoc(doc(memberAdmin().firestore(), "config/invite")));
+  });
+
+  it("does not let a registered guest edit their own role later", async () => {
+    await openRegistration();
+    const db = newbie().firestore();
+    await setDoc(doc(db, "members/newbie"), profile);
+    await assertFails(updateDoc(doc(db, "members/newbie"), { role: "admin" }));
   });
 });
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useWedding } from "../context/WeddingContext";
 import { 
   Radio, 
@@ -15,6 +15,7 @@ import {
   ExternalLink
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import { accio } from "./magic/spells";
 
 export const LiveStreamAndGames = () => {
   const { 
@@ -27,7 +28,12 @@ export const LiveStreamAndGames = () => {
   } = useWedding();
 
   const [activeTab, setActiveTab] = useState("games"); // "games" | "stream"
-  const [selectedGame, setSelectedGame] = useState(gameRounds[0] || null);
+  // Keep only the id: the game itself always comes from the live list, so
+  // edits made by an admin appear for every guest straight away.
+  const [selectedGameId, setSelectedGameId] = useState(gameRounds[0]?.id || null);
+  const selectedGame = gameRounds.find((g) => g.id === selectedGameId) || gameRounds[0] || null;
+  const questionsKey = JSON.stringify(selectedGame?.questions || []);
+  const alreadyPlayed = Boolean(selectedGame && registeredUser?.completedRounds?.includes(selectedGame.id));
   const [selectedAnswer, setSelectedAnswer] = useState({});
   const [quizFinished, setQuizFinished] = useState(false);
 
@@ -58,11 +64,18 @@ export const LiveStreamAndGames = () => {
     });
   };
 
+  // If an admin edits the questions mid-quiz, start the quiz afresh.
+  useEffect(() => {
+    setSelectedAnswer({});
+    setQuizFinished(false);
+  }, [questionsKey]);
+
   const handleSelectOption = (questionIdx, optionIdx) => {
     setSelectedAnswer({ ...selectedAnswer, [questionIdx]: optionIdx });
   };
 
-  const handleSubmitQuiz = () => {
+  const handleSubmitQuiz = (event) => {
+    const fromEl = event?.currentTarget;
     if (!selectedGame || !selectedGame.questions) return;
     let scoreEarned = 0;
     selectedGame.questions.forEach((q, idx) => {
@@ -73,6 +86,11 @@ export const LiveStreamAndGames = () => {
 
     if (registeredUser) {
       submitQuizScore(selectedGame.id, scoreEarned);
+      // Accio: the earned points fly into the player's team score.
+      if (scoreEarned > 0) {
+        const target = document.querySelector(`[data-team-score="${registeredUser.side === "bride" ? "bride" : "groom"}"]`);
+        accio(fromEl, target, `+${scoreEarned}`);
+      }
     }
     setQuizFinished(true);
 
@@ -142,7 +160,7 @@ export const LiveStreamAndGames = () => {
                 {/* Team Groom */}
                 <div className="p-3 sm:p-4 rounded-2xl bg-[#0F4C81]/40 border border-blue-500/50 text-center min-w-[120px]">
                   <span className="text-xs text-cyan-300 font-semibold block">Team Coastal (Groom)</span>
-                  <span className="text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamGroomScore}</span>
+                  <span data-team-score="groom" className="inline-block text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamGroomScore}</span>
                   <span className="text-[10px] text-blue-200 block">Pts</span>
                 </div>
 
@@ -151,7 +169,7 @@ export const LiveStreamAndGames = () => {
                 {/* Team Bride */}
                 <div className="p-3 sm:p-4 rounded-2xl bg-[#2E6F40]/40 border border-emerald-500/50 text-center min-w-[120px]">
                   <span className="text-xs text-emerald-300 font-semibold block">Team Forest (Bride)</span>
-                  <span className="text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamBrideScore}</span>
+                  <span data-team-score="bride" className="inline-block text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamBrideScore}</span>
                   <span className="text-[10px] text-emerald-200 block">Pts</span>
                 </div>
               </div>
@@ -171,7 +189,7 @@ export const LiveStreamAndGames = () => {
                 <div
                   key={g.id}
                   onClick={() => {
-                    setSelectedGame(g);
+                    setSelectedGameId(g.id);
                     setSelectedAnswer({});
                     setQuizFinished(false);
                   }}
@@ -187,6 +205,9 @@ export const LiveStreamAndGames = () => {
                         {g.category}
                       </span>
                       <span className="text-[10px] text-slate-400 font-mono">+{g.pointsPerWin} Pts</span>
+                      {g.status && g.status !== "Active" && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">{g.status}</span>
+                      )}
                     </div>
                     <h5 className="font-playfair text-base font-bold text-white mt-1">{g.title}</h5>
                     <p className="text-[11px] text-slate-400 line-clamp-1">{g.desc}</p>
@@ -254,7 +275,7 @@ export const LiveStreamAndGames = () => {
                               </span>
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                                {q.options.map((opt, optIdx) => (
+                                {q.options.map((opt, optIdx) => opt && (
                                   <button
                                     key={optIdx}
                                     type="button"
@@ -272,6 +293,11 @@ export const LiveStreamAndGames = () => {
                             </div>
                           ))}
 
+                          {alreadyPlayed && (
+                            <p className="text-[11px] text-amber-200/80 text-center">
+                              You have already played this round. You can answer again for fun, but only your first score counts.
+                            </p>
+                          )}
                           <button
                             onClick={handleSubmitQuiz}
                             className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 text-slate-950 font-bold text-xs shadow-md cursor-pointer hover:opacity-95"
@@ -324,7 +350,7 @@ export const LiveStreamAndGames = () => {
                   The Auspicious Muhurtham Live
                 </h4>
                 <p className="text-xs text-slate-300 mt-1">
-                  Sunday, 13 December 2026 • 10:15 AM IST
+                  Sunday, 13 December 2026 • 12:21 PM IST
                 </p>
                 <div className="mt-3 text-[11px] text-amber-300/80 font-mono">
                   Streaming in 4K from Shri Gopal Krishna Kalamandir, Nagoor

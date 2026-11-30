@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { castProtego } from "./magic/spells";
+import { RegisterForm, inviteCodeFromUrl } from "./RegisterForm";
 import { useWedding } from "../context/WeddingContext";
 import { 
   KeyRound, 
@@ -11,7 +12,8 @@ import {
   Waves, 
   Trees, 
   ArrowRight,
-  Info
+  Info,
+  UserPlus
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -21,6 +23,8 @@ export const LoginScreen = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  // Guests arriving from an invitation link (?invite=CODE) start on "Register".
+  const [mode, setMode] = useState(() => (inviteCodeFromUrl() ? "register" : "signin"));
   const cardRef = useRef(null);
 
   const handleSubmit = async (e) => {
@@ -111,6 +115,39 @@ export const LoginScreen = () => {
             </span>
           </div>
 
+          {/* Sign in / Register switch */}
+          <div className="mb-4 grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-950/70 border border-slate-800" role="tablist" aria-label="Sign in or register">
+            {[
+              ["signin", "Sign in"],
+              ["register", "Create account"]
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={mode === id}
+                onClick={() => setMode(id)}
+                className={`py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  mode === id ? "bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] text-white shadow" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {mode === "register" ? (
+            <>
+              <RegisterForm cardRef={cardRef} />
+              <p className="mt-4 text-center text-xs text-slate-400">
+                Already have a login?{" "}
+                <button type="button" onClick={() => setMode("signin")} className="text-amber-300 font-semibold underline underline-offset-2 hover:text-amber-200">
+                  Sign in instead
+                </button>
+              </p>
+            </>
+          ) : (
+          <>
           {/* Access hint (the account list is no longer exposed before sign-in) */}
           <div className="mb-6 p-3.5 rounded-2xl bg-slate-950/60 border border-blue-900/50 text-[11px] text-slate-300 flex items-start gap-2">
             <Sparkles className="w-3.5 h-3.5 text-amber-400 mt-0.5 flex-shrink-0" />
@@ -184,10 +221,28 @@ export const LoginScreen = () => {
             </button>
           </form>
 
+          {/* Create account call-to-action */}
+          <div className="mt-5 flex items-center gap-3 text-[11px] text-slate-500" aria-hidden="true">
+            <span className="h-px flex-1 bg-slate-800" />
+            <span>New to the portal?</span>
+            <span className="h-px flex-1 bg-slate-800" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setMode("register")}
+            className="mt-3 w-full py-3 px-4 rounded-xl border-2 border-[#D4AF37]/70 bg-slate-950/60 hover:bg-slate-900 text-amber-200 font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition-colors"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Create account</span>
+          </button>
+          <p className="mt-2 text-center text-[11px] text-slate-500">You'll need the invitation code from your invitation message.</p>
+          </>
+          )}
+
           {/* Footer note */}
           <div className="mt-6 pt-4 border-t border-slate-800 text-center">
             <p className="text-[11px] text-slate-400">
-              Admin can generate & manage invitee accounts via the <span className="text-amber-300 font-semibold">User Master</span> in the Admin Suite.
+              New here? Use <span className="text-amber-300 font-semibold">Register</span> with the invitation code from your invitation message.
             </p>
           </div>
         </div>

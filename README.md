@@ -30,21 +30,46 @@ Royal Pangath, Sacred Rituals, games, live stream and an admin suite) backed by 
 
 Royal Pangath dishes and Sacred Rituals are static design content shipped with the site (`src/data/mockData.js`, images in `public/`); they are not admin-editable.
 
-## Motion design (spells → interactions)
+## Spells: what they do and how to cast them
 
-One signature spell per interaction type (`src/components/magic/spells.js`, styles in `src/index.css`):
+Every effect has one job, lasts ≤ 550 ms unless it is a deliberate show-piece (Lumos), and falls back to a
+short cross-fade, or is hidden, when the device asks for **reduced motion**
+(Windows: Settings → Accessibility → Visual effects → Animation effects off;
+macOS/iOS: Accessibility → Motion → Reduce Motion; Android: Remove animations).
 
-| Interaction | Spell | Motion |
-| --- | --- | --- |
-| Admin ⇄ portal view switch, sign-in arrival | Apparition | View Transitions API: old view twists into the centre (220 ms), new view snaps out (300 ms) |
-| Section reveals on scroll | Aparecium | Heading + divider soak in through an organic ink-bleed mask; content lifts in |
-| Opening photo / dish / upload overlays | Portkey | Brief tug on the clicked card, panel zooms out of the click point |
-| Card hover (events, memories, pangath, rituals) | Wingardium Leviosa | Lift + soft shadow, slow float loop |
-| Dismissing toasts, deleting photos | Evanesco | Upward blur-dissolve, slot collapses |
-| Failed sign-in, invalid uploads | Protego | Shimmer sweeps the border with a soft bounce-back |
+| Spell | What you see | How to cast it on the site | Code |
+| --- | --- | --- | --- |
+| **Lumos** | A silver stag patronus gallops across the whole screen and dissolves; light spreads out of the button and the portal turns to cream-and-gold parchment | Click **✦ Lumos** in the top bar (any signed-in page). The choice is remembered on that device | `magic/Lumos.jsx` |
+| **Nox** | The light shrinks back into the button and the night returns | Click **☾ Nox** (the same button while in light mode) | `magic/Lumos.jsx` |
+| **Apparition** | The page twists into the centre and the new view snaps out | Admins: click **View Portal** / **Admin Suite** in the top bar | `magic/spells.js` → `apparate()` |
+| **Floo Network** | Emerald flames with rising embers sweep up and part | Sign in – it plays as the portal appears | `magic/spells.js` → `flooWipe()` |
+| **Portkey** | The card you click gives a small tug, then the window zooms out of the exact spot you clicked | Click any **Visual Memories** photo, any **Royal Pangath** dish or the banner, **Add photos**, or **Create / Edit game** (admin) | `magic/spells.js` → `portkeyTug()`, `usePortkey()` |
+| **Aparecium** | Section headings and gold dividers soak in like ink on parchment; the section lifts in | Scroll down the portal – each section reveals itself once | `magic/SpellEffects.jsx`, `.spell-reveal` |
+| **Alohomora** | The lock icon clicks a quarter turn and the story unfurls | Click **Read more** under *Our love story* (either story); **Read less** closes it | `sections/OurLoveStory.jsx`, `.alohomora-icon` |
+| **Wingardium Leviosa** | The card lifts, casts a soft shadow and floats gently | Hover any card in Ceremonies, Visual Memories, Royal Pangath or Sacred Rituals (mouse/trackpad) | `.leviosa` |
+| **Accio** | A golden “+points” token flies along a curve into your team’s score, which pulses | Fun & Joy → pick a game with questions → answer → **Submit Answers & Claim Points** (counts once per game) | `magic/spells.js` → `accio()` |
+| **Reparo** | Rotated tiles snap together into a grid while a photo loads | Open the gallery on a slow connection (or any photo that has not loaded yet) | `PhotoGallery.jsx`, `.reparo-tiles` |
+| **Evanesco** | The item dissolves upward and its space closes | Click **×** on a notification, or **Remove** on a photo you shared (admins: any photo) | `magic/spells.js` → `evanesco()`, `.toast-slot` |
+| **Protego** | A shimmer sweeps the border with a soft bounce-back | Sign in with a wrong password, submit an empty login, use a wrong invitation code, or add an unsupported file | `magic/spells.js` → `castProtego()` |
 
-Durations stay ≤ 550 ms (micro-interactions ≤ 250 ms), mostly transform/opacity/clip-path/mask, and every spell
-downgrades to a short cross-fade under `prefers-reduced-motion`. The Elder Wand cursor is CSS-based (fine pointers only).
+Always-on magic:
+
+* **Elder Wand cursor** – the mouse pointer becomes the wand, with a faint sparkle trail (desktop/trackpad only;
+  phones and tablets keep their normal touch behaviour).
+* **Golden Snitch** – every 25–45 seconds the Snitch darts across the screen, hovers, and zips away with a seeker
+  on a broom in pursuit. It never blocks clicks and pauses while a window is open.
+* **Live Muhurtham clock** – the painted clock (`public/hogwarts-clock.jpg`) comes alive: the gears turn, sand
+  streams through the hourglass, light sweeps round the rune ring, candles and fire flicker, the medallions catch
+  the light and the ember digits count down to **13 December 2026, 12:21 PM IST**
+  (editable: Admin Suite → Edit Portal Sections → Ceremonies).
+
+## Guest accounts
+
+* **Self-registration:** Admin Suite → User Master → *Guest self-registration*. Open registration, set an invitation
+  code and share the invitation link (`/?invite=CODE`). Guests choose their own username and password; their profile
+  (name, phone, side, username) is stored in Firestore `members`. Security Rules only accept registrations while
+  registration is open and the code matches.
+* **Admin-created logins** (User Master → Create User Account, or *Auto-generate* from the guest list) still work.
 
 ## Local development
 
@@ -61,14 +86,50 @@ npm run emulators            # terminal 1
 npm run dev:emulators        # terminal 2 (VITE_USE_FIREBASE_EMULATORS=true)
 ```
 
-## Tests
+## Tests and test report
+
+All suites except `live-check` run against the **local Firebase emulators** – no traffic to, or cost on, the
+live project. Emulator timings prove correctness under concurrency; they are not production latency numbers.
 
 ```bash
-npm test             # unit + component tests (jsdom)
-npm run test:rules   # Security Rules + service integration tests on the emulators
-npm run test:e2e     # Playwright end-to-end (emulators + dev server)
-npm run loadtest     # isolated load test (emulators + vite preview), 10/25/50/100 users
+npm test               # unit & component tests
+npm run test:rules     # Security Rules + service integration tests (emulators)
+npm run test:e2e       # end-to-end browser test, incl. accessibility audit & offline test
+npm run perf           # page speed / latency under phone throttling (production build)
+npm run loadtest       # load, spike, registration rush, live fan-out, upload burst
+npm run loadtest:soak  # 3-minute soak test
+npm run live-check     # read-only smoke test of the LIVE site (run after every deploy)
 ```
+
+### Report (latest run)
+
+| Suite | What it covers | Result |
+| --- | --- | --- |
+| **Unit & component** (34) | Photo validation & Drive links, safe file names, hashing, migration planning & import/export, usernames, countdown maths (IST), game validation, map-link clean-up, story Read more, horizontal rails, RSVP removal | **34 / 34 pass** |
+| **Security Rules** (24) | Anonymous & outsider access denied; guests read shared content only; guests upload/delete only their own photos; one quiz result per round, ≤ 100 pts; admins manage everything; invalid photo metadata and storage paths rejected; uploads limited to images ≤ 15 MB and immutable; self-registration only with the right invitation code and never as admin; invitation code private | **24 / 24 pass** |
+| **Service integration** (16) | Real upload with progress → download → duplicate refused → delete removes file and record; Drive links; admin creates guest logins without losing their session; guest player profile & quiz; revoked guests lose access; migration skips existing data, is idempotent, overwrites only on request | **16 / 16 pass** |
+| **End-to-end browser** (33 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; four horizontal rails; Explore intact; live clock ticking & moving parts; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **33 / 33 pass** |
+| **Accessibility** (axe-core, WCAG 2 A/AA) | Login, portal (dark and light), Admin Suite | **0 violations** (13 found and fixed: dish cards, unlabelled admin fields, contrast) |
+| **Offline** | Network drops mid-visit | Offline banner, portal stays usable, recovers |
+| **Load** | 50 / 100 / 250 / 500 guests at once (sign-in, all content, 4 photos, a quiz) | **0 errors** at every level (5,500 backend requests at 500) |
+| **Security under load** | Every visitor also tries to read the private guest list | Always refused |
+| **Spike** | 500 connections to the website for 8 s | ~6,000 requests/s, 0 errors |
+| **Registration rush** | 200 guests sign up at once, 1 in 10 with a wrong code | 0 errors, **no wrong code accepted** |
+| **Real-time fan-out** | Admin edits a game while 200 portals are open | **200 / 200** updated in ≈ 0.4 s |
+| **Upload burst** | 50 guests upload 300 KB photos at once | 0 errors, ≈ 1.2–1.6 s |
+| **Soak** | 50 guests browsing continuously for 3 minutes (~67,000 requests) | **0 errors**, no latency drift (p95 ≈ 70–110 ms after warm-up) |
+| **Speed – slow 4G phone** (4× CPU throttle) | Cold login screen, sign-in → portal | Login 2.7 s (LCP 2.4 s), portal 2.6 s, **layout shift 0** |
+| **Speed – fast 4G / desktop** | Same | Login 0.7 s / 0.3 s, portal 1.1 s / 0.7 s |
+| **Bundle size** | Production build | Main JS 331 KB gzip, CSS 21 KB gzip, admin code 24 KB gzip (admins only) |
+| **Live check** (production, read-only) | Anonymous reads of 6 private paths, anonymous write, storage listing, email sign-in | All blocked / enabled as expected (hosting & latency part: run `npm run live-check` from Cloud Shell) |
+
+Notes from testing:
+
+* The first soak run submitted a quiz on every page view and correctly hit the rules' 50-rounds-per-guest limit;
+  the soak now models real guests (occasional quizzes).
+* Google's PageSpeed Insights API was over its shared free quota from the build environment – run
+  https://pagespeed.web.dev on the live URL for real-device scores.
+* Full test plan and manual go-live checklist: [docs/PRELAUNCH_TESTING.md](docs/PRELAUNCH_TESTING.md).
 
 ## Deployment
 

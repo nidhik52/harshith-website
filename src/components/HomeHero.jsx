@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useWedding } from "../context/WeddingContext";
+import { HogwartsClock } from "./HogwartsClock";
 import { 
   Calendar, 
   MapPin, 
@@ -43,37 +44,6 @@ export const HomeHero = ({
       if (el) el.scrollIntoView({ behavior: "smooth" });
     }
   };
-
-  const [timeLeft, setTimeLeft] = useState({
-    days: 0,
-    hours: 0,
-    minutes: 0,
-    seconds: 0
-  });
-
-  useEffect(() => {
-    const targetDate = new Date(weddingDetails.weddingDate).getTime();
-
-    const updateCountdown = () => {
-      const now = new Date().getTime();
-      const difference = targetDate - now;
-
-      if (difference > 0) {
-        setTimeLeft({
-          days: Math.floor(difference / (1000 * 60 * 60 * 24)),
-          hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
-          minutes: Math.floor((difference / 1000 / 60) % 60),
-          seconds: Math.floor((difference / 1000) % 60)
-        });
-      } else {
-        setTimeLeft({ days: 88, hours: 14, minutes: 42, seconds: 15 });
-      }
-    };
-
-    updateCountdown();
-    const timer = setInterval(updateCountdown, 1000);
-    return () => clearInterval(timer);
-  }, [weddingDetails.weddingDate]);
 
   return (
     <section id="home" className="relative overflow-hidden pt-4 pb-10 px-3 sm:px-6 scroll-mt-32">
@@ -173,40 +143,8 @@ export const HomeHero = ({
                 "Rooted in tradition, blessed by the sea, united in love."
               </p>
 
-              {/* Countdown Timer */}
-              <div className="w-full max-w-md bg-gradient-to-b from-slate-900/90 to-slate-950/90 p-4 sm:p-5 rounded-2xl border border-[#D4AF37]/40 shadow-xl mb-6">
-                <div className="text-[11px] uppercase tracking-widest text-[#D4AF37] font-semibold mb-3 flex items-center justify-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  <span>The Auspicious Muhurtham Begins In</span>
-                </div>
-
-                <div className="grid grid-cols-4 gap-2 sm:gap-3">
-                  <div className="bg-slate-950/80 p-2 sm:p-3 rounded-xl border border-slate-800 text-center">
-                    <div className="font-mono text-xl sm:text-2xl font-bold text-white">
-                      {String(timeLeft.days).padStart(2, "0")}
-                    </div>
-                    <div className="text-[10px] uppercase text-slate-400 font-medium">Days</div>
-                  </div>
-                  <div className="bg-slate-950/80 p-2 sm:p-3 rounded-xl border border-slate-800 text-center">
-                    <div className="font-mono text-xl sm:text-2xl font-bold text-amber-300">
-                      {String(timeLeft.hours).padStart(2, "0")}
-                    </div>
-                    <div className="text-[10px] uppercase text-slate-400 font-medium">Hours</div>
-                  </div>
-                  <div className="bg-slate-950/80 p-2 sm:p-3 rounded-xl border border-slate-800 text-center">
-                    <div className="font-mono text-xl sm:text-2xl font-bold text-emerald-300">
-                      {String(timeLeft.minutes).padStart(2, "0")}
-                    </div>
-                    <div className="text-[10px] uppercase text-slate-400 font-medium">Mins</div>
-                  </div>
-                  <div className="bg-slate-950/80 p-2 sm:p-3 rounded-xl border border-slate-800 text-center">
-                    <div className="font-mono text-xl sm:text-2xl font-bold text-cyan-300">
-                      {String(timeLeft.seconds).padStart(2, "0")}
-                    </div>
-                    <div className="text-[10px] uppercase text-slate-400 font-medium">Secs</div>
-                  </div>
-                </div>
-              </div>
+              {/* Countdown: four gilded celestial dials */}
+              <HogwartsClock target={weddingDetails.muhurthamAt || weddingDetails.weddingDate} />
 
               {/* Quick Action Buttons */}
               <div className="flex flex-wrap items-center justify-center gap-3">

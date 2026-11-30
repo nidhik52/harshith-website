@@ -1,6 +1,7 @@
 import React from "react";
 import { useWedding } from "../../context/WeddingContext";
 import { LOCATION_LINKS } from "../../data/mockData";
+import { normalizeMapUrl } from "../../utils/maps";
 import weddingVenueImage from "../../../image.png";
 import { 
   MapPin, 
@@ -13,6 +14,8 @@ import {
 
 export const WeddingVenueAndTravel = () => {
   const { weddingDetails } = useWedding();
+  // Admin-editable location pins, falling back to the bundled ones.
+  const links = { ...LOCATION_LINKS, ...(weddingDetails.locationLinks || {}) };
 
   return (
     <section id="venue" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
@@ -45,7 +48,7 @@ export const WeddingVenueAndTravel = () => {
             </div>
 
             <a
-              href={LOCATION_LINKS.weddingHall}
+              href={normalizeMapUrl(links.weddingHall, `${weddingDetails.primaryVenue}, ${weddingDetails.venueAddress}`)}
               target="_blank"
               rel="noopener noreferrer"
               className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:opacity-90 text-white font-semibold text-xs flex items-center gap-2 shadow-md flex-shrink-0"
@@ -57,10 +60,10 @@ export const WeddingVenueAndTravel = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[
-              ["Groom Kuteera", LOCATION_LINKS.groomKuteera],
-              ["Wedding Hall", LOCATION_LINKS.weddingHall],
-              ["Beach Side House", LOCATION_LINKS.beachHouse]
-            ].map(([label, url]) => (
+              ["Groom Kuteera", normalizeMapUrl(links.groomKuteera)],
+              ["Wedding Hall", normalizeMapUrl(links.weddingHall, `${weddingDetails.primaryVenue}, ${weddingDetails.venueAddress}`)],
+              ["Beach Side House", normalizeMapUrl(links.beachHouse)]
+            ].filter(([, url]) => url).map(([label, url]) => (
               <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="rounded-2xl border border-blue-400/25 bg-blue-950/30 px-4 py-3 text-xs text-cyan-200 hover:border-amber-400/60 transition-colors">
                 <MapPin className="inline w-3.5 h-3.5 mr-1 text-amber-300" />{label}
               </a>
@@ -134,7 +137,7 @@ export const WeddingVenueAndTravel = () => {
                   </div>
                   {h.mapUrl && (
                     <a
-                      href={h.mapUrl}
+                      href={normalizeMapUrl(h.mapUrl, `${h.name}, ${h.area}`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[#D4AF37] text-[10px] font-semibold flex items-center gap-1 shrink-0"

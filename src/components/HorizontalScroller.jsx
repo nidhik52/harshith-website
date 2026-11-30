@@ -98,7 +98,7 @@ export const HorizontalScroller = ({ label, children, className = "", trackClass
   return (
     <div className={`hscroll relative ${className}`} data-can-scroll-start={!edges.start} data-can-scroll-end={!edges.end}>
       {controls && scrollable && (
-        <div className="flex items-center justify-end mb-3 gap-2">
+        <div className="hidden md:flex items-center justify-end mb-3 gap-2">
           <button
             type="button"
             onClick={() => scrollByPage(-1)}

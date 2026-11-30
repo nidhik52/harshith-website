@@ -22,7 +22,7 @@ const PRESET_TEMPLATES = {
   
   friendly: `🎉 *Wedding Celebration Alert!* 🎉\n\nHey {name},\n\nThe big day is finally here! *{couple}* are getting married and we cannot celebrate without you!\n\n📅 *Dates:* {dates}\n📍 *Venue:* {venue}\n🗺️ *Maps Link:* {mapUrl}\n\nPlease check our official invitation card attached. Can't wait to see you at the celebrations!\n\nCheers & Warmth,\n{groomName} & {brideName}\n{hashtag}`,
 
-  update: `🔔 *Wedding Update & Schedule* 🔔\n\nDear {name},\n\nImportant update regarding *{couple}*'s wedding celebrations:\n\n📅 *Muhurtham:* Sunday, 13 Dec 2026, 10:15 AM\n📍 *Venue:* {venue}\n🗺️ *Directions:* {mapUrl}\n\nValet parking and hospitality desks are live at the venue. Looking forward to having you with us!\n\nWarm Regards,\nWedding Logistics Desk`
+  update: `🔔 *Wedding Update & Schedule* 🔔\n\nDear {name},\n\nImportant update regarding *{couple}*'s wedding celebrations:\n\n📅 *Muhurtham:* Sunday, 13 Dec 2026, 12:21 PM\n📍 *Venue:* {venue}\n🗺️ *Directions:* {mapUrl}\n\nValet parking and hospitality desks are live at the venue. Looking forward to having you with us!\n\nWarm Regards,\nWedding Logistics Desk`
 };
 
 export const WhatsAppBroadcast = ({ onOpenInviteCard }) => {

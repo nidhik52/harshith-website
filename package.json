@@ -15,7 +15,10 @@
     "test:rules": "ADMIN_EMAILS=bootstrap-admin@example.com FIRESTORE_DATABASE_ID=\"(default)\" node scripts/build-rules.mjs && node scripts/with-emulators.mjs --project demo-wedding-rules -- \"vitest run -c vitest.rules.config.js\"",
     "test:e2e": "node scripts/run-e2e.mjs",
     "loadtest": "node scripts/load-test.mjs",
-    "deploy": "node scripts/build-rules.mjs --require-admin && vite build && firebase deploy --only hosting,firestore,storage"
+    "deploy": "node scripts/build-rules.mjs --require-admin && vite build && firebase deploy --only hosting,firestore,storage",
+    "live-check": "node scripts/live-check.mjs",
+    "perf": "node scripts/perf-test.mjs",
+    "loadtest:soak": "LOAD_LEVELS=50 LOAD_SOAK_SECONDS=180 node scripts/load-test.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -36,6 +39,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
     "autocannon": "^9.0.0",
+    "axe-core": "^4.14.1",
     "firebase-tools": "^15.37.0",
     "jsdom": "^31.0.1",
     "oxlint": "^1.71.0",

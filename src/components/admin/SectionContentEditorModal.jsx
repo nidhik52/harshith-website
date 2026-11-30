@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useWedding } from "../../context/WeddingContext";
+import { LOCATION_LINKS } from "../../data/mockData";
 import { 
   X, 
   Save, 
@@ -208,6 +209,41 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
               <p className="text-slate-400 text-[11px]">
                 Manage ritual cards (Mehendi, Haldi, Phool Muddi, Muhurtham, Reception) timings, dates, and venues.
               </p>
+
+              <div className="p-4 rounded-2xl bg-slate-950 border border-amber-500/40 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block sm:col-span-2">
+                  <span className="text-amber-300 font-semibold block mb-1">Muhurtham date &amp; time (India time) – drives the countdown clock</span>
+                  <input
+                    id="muhurtham-at"
+                    type="datetime-local"
+                    value={String(formData.muhurthamAt || "").slice(0, 16)}
+                    onChange={(e) => setFormData({ ...formData, muhurthamAt: `${e.target.value}:00` })}
+                    className="w-full p-2 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                  />
+                </label>
+                {[
+                  ["weddingHall", "Wedding hall map link"],
+                  ["groomKuteera", "Groom Kuteera map link"],
+                  ["beachHouse", "Beach side house map link"]
+                ].map(([key, label]) => (
+                  <label key={key} className="block">
+                    <span className="text-slate-400 block mb-1">{label}</span>
+                    <input
+                      id={`location-${key}`}
+                      type="url"
+                      placeholder="https://maps.app.goo.gl/…"
+                      value={formData.locationLinks?.[key] ?? LOCATION_LINKS[key] ?? ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          locationLinks: { ...LOCATION_LINKS, ...(formData.locationLinks || {}), [key]: e.target.value }
+                        })
+                      }
+                      className="w-full p-2 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                    />
+                  </label>
+                ))}
+              </div>
 
               <div className="space-y-3">
                 {eventDrafts.map((evt, index) => (
