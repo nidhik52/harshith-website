@@ -130,7 +130,7 @@ export const InviteeManager = ({ onOpenInviteCard }) => {
   };
 
   const handleExportCsv = () => {
-    const headers = ["Invitee Name", "Phone", "Side", "Category", "Guests Count", "Invited Status", "RSVP Status", "City"];
+    const headers = ["Invitee Name", "Phone", "Side", "Category", "Guests Count", "Invited Status", "City"];
     const rows = invitees.map((i) => [
       `"${i.name.replace(/"/g, '""')}"`,
       `"${i.phone}"`,
@@ -138,7 +138,6 @@ export const InviteeManager = ({ onOpenInviteCard }) => {
       `"${i.category}"`,
       i.guestsCount,
       i.isInvited ? "Invited (Ticked)" : "Pending",
-      `"${i.rsvpStatus || "Pending"}"`,
       `"${i.city}"`
     ]);
 
@@ -167,7 +166,7 @@ export const InviteeManager = ({ onOpenInviteCard }) => {
               Guest List & Invitation Tick System
             </h2>
             <p className="text-xs text-slate-300 mt-1 max-w-xl">
-              Tick guests as and when they are officially invited. Track RSVP statuses, side representation, and send 1-click personal WhatsApp invites.
+              Tick guests as and when they are officially invited. Track side representation, and send 1-click personal WhatsApp invites.
             </p>
           </div>
 

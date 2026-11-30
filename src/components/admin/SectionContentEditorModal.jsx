@@ -6,7 +6,6 @@ import {
   BookOpen, 
   Calendar, 
   Utensils, 
-  CheckCircle2, 
   Flame, 
   Compass, 
   Phone, 
@@ -26,11 +25,23 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
 
   // Local draft state
   const [formData, setFormData] = useState({ ...weddingDetails });
+  const [eventDrafts, setEventDrafts] = useState(() => events.map((evt) => ({ ...evt })));
+  const [eventsDirty, setEventsDirty] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setFormData({ ...weddingDetails });
   }, [weddingDetails]);
+
+  useEffect(() => {
+    if (!eventsDirty) setEventDrafts(events.map((evt) => ({ ...evt })));
+  }, [events, eventsDirty]);
+
+  const updateEventDraft = (index, field, value) => {
+    setEventsDirty(true);
+    setEventDrafts((drafts) => drafts.map((evt, i) => (i === index ? { ...evt, [field]: value } : evt)));
+  };
 
   if (!isOpen) return null;
 
@@ -38,16 +49,21 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
     { id: "our-definition", label: "1. Our definition", icon: BookOpen },
     { id: "ceremonies", label: "2. Ceremonies", icon: Calendar },
     { id: "feast", label: "3. Wedding feast", icon: Utensils },
-    { id: "rsvp", label: "4. RSVP Settings", icon: CheckCircle2 },
-    { id: "traditions", label: "5. Traditions", icon: Flame },
-    { id: "explore", label: "6. Explore / Area Gems", icon: Compass },
-    { id: "contact", label: "7. Contact & Lineage", icon: Phone },
-    { id: "fun-and-joy", label: "8. Fun & Joy", icon: Gamepad2 }
+    { id: "traditions", label: "4. Traditions", icon: Flame },
+    { id: "explore", label: "5. Explore / Area Gems", icon: Compass },
+    { id: "contact", label: "6. Contact & Lineage", icon: Phone },
+    { id: "fun-and-joy", label: "7. Fun & Joy", icon: Gamepad2 }
   ];
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateWeddingDetails(formData);
+    setIsSaving(true);
+    await updateWeddingDetails(formData);
+    if (eventsDirty) {
+      await setEvents(eventDrafts);
+      setEventsDirty(false);
+    }
+    setIsSaving(false);
     setSaveSuccess(true);
     confetti({
       particleCount: 40,
@@ -194,7 +210,7 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
               </p>
 
               <div className="space-y-3">
-                {events.map((evt, index) => (
+                {eventDrafts.map((evt, index) => (
                   <div key={evt.id} className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 font-bold text-white text-sm">
@@ -212,11 +228,7 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
                         <input
                           type="text"
                           value={evt.date}
-                          onChange={(e) => {
-                            const updated = [...events];
-                            updated[index].date = e.target.value;
-                            setEvents(updated);
-                          }}
+                          onChange={(e) => updateEventDraft(index, "date", e.target.value)}
                           className="w-full p-2 rounded-lg bg-slate-900 border border-slate-700 text-white"
                         />
                       </div>
@@ -225,11 +237,7 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
                         <input
                           type="text"
                           value={evt.time}
-                          onChange={(e) => {
-                            const updated = [...events];
-                            updated[index].time = e.target.value;
-                            setEvents(updated);
-                          }}
+                          onChange={(e) => updateEventDraft(index, "time", e.target.value)}
                           className="w-full p-2 rounded-lg bg-slate-900 border border-slate-700 text-white"
                         />
                       </div>
@@ -238,11 +246,7 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
                         <input
                           type="text"
                           value={evt.dressCode}
-                          onChange={(e) => {
-                            const updated = [...events];
-                            updated[index].dressCode = e.target.value;
-                            setEvents(updated);
-                          }}
+                          onChange={(e) => updateEventDraft(index, "dressCode", e.target.value)}
                           className="w-full p-2 rounded-lg bg-slate-900 border border-slate-700 text-white"
                         />
                       </div>
@@ -275,34 +279,12 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
             </div>
           )}
 
-          {/* SECTION 4: RSVP */}
-          {activeSection === "rsvp" && (
-            <div className="space-y-4">
-              <h4 className="font-playfair text-base font-bold text-amber-300 border-b border-slate-800 pb-2">
-                4. RSVP Status & Configuration
-              </h4>
-              
-              <div className="p-4 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h5 className="font-bold text-white text-sm">Guest RSVP Section Visibility</h5>
-                    <p className="text-slate-400 text-[11px] mt-0.5">
-                      Currently removed from guest view as requested in Action 17. You can manage invitees directly via Guest List Manager.
-                    </p>
-                  </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
-                    Hidden from Guests
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* SECTION 5: TRADITIONS */}
           {activeSection === "traditions" && (
             <div className="space-y-4">
               <h4 className="font-playfair text-base font-bold text-amber-300 border-b border-slate-800 pb-2">
-                5. Sacred Rituals & Konkani Traditions
+                4. Sacred Rituals & Konkani Traditions
               </h4>
               <p className="text-slate-400 text-[11px]">
                 Configured: Kanyadaan, Mangalasutra Dharane, Saptapadi, Tulsi & Family Blessings, and Traditional Wedding Feast.
@@ -317,7 +299,7 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
           {activeSection === "explore" && (
             <div className="space-y-4">
               <h4 className="font-playfair text-base font-bold text-amber-300 border-b border-slate-800 pb-2">
-                6. Area Gems & Cultural Showcase
+                5. Area Gems & Cultural Showcase
               </h4>
               <p className="text-slate-400 text-[11px]">
                 Guide for outstation guests to explore Coastal Karnataka and Dandeli Rainforest destinations.
@@ -343,7 +325,7 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
           {activeSection === "contact" && (
             <div className="space-y-4">
               <h4 className="font-playfair text-base font-bold text-amber-300 border-b border-slate-800 pb-2">
-                7. Contact & Lineage Coordinators (Action 19 & 20)
+                6. Contact & Lineage Coordinators (Action 19 & 20)
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -441,7 +423,7 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
           {activeSection === "fun-and-joy" && (
             <div className="space-y-4">
               <h4 className="font-playfair text-base font-bold text-amber-300 border-b border-slate-800 pb-2">
-                8. Games, Live Streaming & Points
+                7. Games, Live Streaming & Points
               </h4>
               
               <div>
@@ -479,10 +461,11 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
 
             <button
               type="submit"
-              className="py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 hover:opacity-95 text-slate-950 font-bold flex items-center gap-2 shadow-xl cursor-pointer"
+              disabled={isSaving}
+              className="disabled:opacity-60 py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 hover:opacity-95 text-slate-950 font-bold flex items-center gap-2 shadow-xl cursor-pointer"
             >
               <Save className="w-4 h-4" />
-              <span>{saveSuccess ? "Changes Saved!" : "Save & Apply Changes"}</span>
+              <span>{isSaving ? "Saving…" : saveSuccess ? "Changes Saved!" : "Save & Apply Changes"}</span>
             </button>
           </div>
         </form>

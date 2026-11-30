@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="bone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3ead6"/>
+      <stop offset="0.55" stop-color="#c9b994"/>
+      <stop offset="1" stop-color="#7b6a50"/>
+    </linearGradient>
+    <radialGradient id="tip" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fffbe8"/>
+      <stop offset="0.5" stop-color="#fde68a" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="3" cy="3" r="3" fill="url(#tip)"/>
+  <path d="M3.2 3.2 L28.5 28.5" stroke="#241a10" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M3.2 3.2 L28.5 28.5" stroke="url(#bone)" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M21.5 21.5 L28.6 28.6" stroke="#241a10" stroke-width="5" stroke-linecap="round"/>
+  <path d="M21.5 21.5 L28.6 28.6" stroke="url(#bone)" stroke-width="3.4" stroke-linecap="round"/>
+  <g fill="#e8dcc0" stroke="#241a10" stroke-width="0.7">
+    <ellipse cx="9" cy="9" rx="1.7" ry="1.4" transform="rotate(45 9 9)"/>
+    <ellipse cx="13.6" cy="13.6" rx="1.9" ry="1.5" transform="rotate(45 13.6 13.6)"/>
+    <ellipse cx="18" cy="18" rx="2" ry="1.6" transform="rotate(45 18 18)"/>
+    <ellipse cx="21.6" cy="21.6" rx="2.3" ry="1.8" transform="rotate(45 21.6 21.6)"/>
+  </g>
+  <circle cx="2.6" cy="2.6" r="1.1" fill="#fffdf2"/>
+</svg>

@@ -10,8 +10,8 @@ import {
   Download,
   LogOut, 
   ShieldCheck, 
-  BookOpen,
-  CheckCircle2
+  Eye,
+  BookOpen
 } from "lucide-react";
 
 export const Navbar = ({ onOpenInviteCard }) => {
@@ -68,13 +68,6 @@ export const Navbar = ({ onOpenInviteCard }) => {
       icon: Gamepad2,
       href: "#fun-and-joy",
       scope: "Games & Live Stream"
-    },
-    {
-      id: "rsvp",
-      label: "RSVP",
-      icon: CheckCircle2,
-      href: "#rsvp",
-      scope: "Confirm your attendance"
     }
   ];
 
@@ -137,6 +130,19 @@ export const Navbar = ({ onOpenInviteCard }) => {
 
           {/* Controls Right - Cleanly Centered & Aligned */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {currentUser?.role === "admin" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode(viewMode === "admin" ? "guest" : "admin");
+                  window.scrollTo({ top: 0 });
+                }}
+                className="py-2 px-3 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] border border-[#D4AF37]/60 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+              >
+                {viewMode === "admin" ? <Eye className="w-3.5 h-3.5 text-amber-300" /> : <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />}
+                <span>{viewMode === "admin" ? "View Portal" : "Admin Suite"}</span>
+              </button>
+            )}
             <button
               onClick={onOpenInviteCard}
               className="hidden sm:flex py-2 px-3 sm:px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-[#D4AF37]/40 text-amber-300 text-xs font-semibold items-center gap-1.5 transition-all cursor-pointer shadow-sm hover:border-[#D4AF37]"

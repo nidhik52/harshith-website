@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// Harshith & Nidhi wedding portal – Firestore Security Rules.
+// Deny-by-default. Generated into firebase/generated/firestore.rules by
+// scripts/build-rules.mjs, which substitutes the bootstrap admin e-mail list
+// from the ADMIN_EMAILS environment variable (kept out of the public repo).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function adminEmails() {
+      return __ADMIN_EMAILS__;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath() {
+      return /databases/$(database)/documents/members/$(request.auth.uid);
+    }
+
+    // Bootstrap administrators: verified e-mail on the deploy-time allowlist.
+    function isBootstrapAdmin() {
+      return signedIn()
+        && request.auth.token.get('email', null) is string
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.email.lower() in adminEmails();
+    }
+
+    function isMember() {
+      return signedIn() && exists(memberPath());
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (isMember() && get(memberPath()).data.role == 'admin');
+    }
+
+    // Invited guests and administrators may view the portal.
+    function canView() {
+      return isBootstrapAdmin() || isMember();
+    }
+
+    function str(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function optStr(data, key, max) {
+      return !(key in data) || data[key] == null || str(data[key], max);
+    }
+
+    // ---------- Shared site content ----------
+    match /site/{docId} {
+      allow read: if canView();
+      allow write: if isAdmin() && docId in ['details', 'teamBonuses', 'meta'];
+    }
+
+    match /events/{eventId} {
+      allow read: if canView();
+      allow write: if isAdmin();
+    }
+
+    match /gameRounds/{roundId} {
+      allow read: if canView();
+      allow write: if isAdmin();
+    }
+
+    function validPhoto(data) {
+      return str(data.title, 200)
+        && str(data.url, 4096)
+        && optStr(data, 'category', 80)
+        && optStr(data, 'caption', 1000)
+        && (!('source' in data) || data.source in ['storage', 'url', 'drive', 'drive-folder'])
+        && (!('storagePath' in data) || data.storagePath == null
+            || (data.storagePath is string && data.storagePath.matches('gallery/[A-Za-z0-9_-]+/[^/]+')))
+        && (!('size' in data) || (data.size is int && data.size <= 15 * 1024 * 1024));
+    }
+
+    match /photos/{photoId} {
+      allow read: if canView();
+      allow create, update: if isAdmin() && validPhoto(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Games ----------
+    function validNewGuestPlayer(playerId) {
+      let data = request.resource.data;
+      return playerId == request.auth.uid
+        && data.keys().hasOnly(['ownerUid', 'name', 'side', 'team', 'city', 'score', 'completedRounds', 'registeredAt'])
+        && data.ownerUid == request.auth.uid
+        && data.score == 0
+        && data.completedRounds == []
+        && data.side in ['bride', 'groom']
+        && str(data.name, 120);
+    }
+
+    // A guest can record one quiz result per round, worth at most 100 points.
+    function validQuizUpdate(playerId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      return playerId == request.auth.uid
+        && after.diff(before).affectedKeys().hasOnly(['score', 'completedRounds', 'updatedAt'])
+        && after.score is int
+        && after.score >= before.score
+        && after.score <= before.score + 100
+        && after.completedRounds is list
+        && after.completedRounds.size() == before.completedRounds.size() + 1
+        && after.completedRounds.hasAll(before.completedRounds)
+        && after.completedRounds.size() <= 50;
+    }
+
+    match /players/{playerId} {
+      allow read: if canView();
+      allow create: if isAdmin() || (isMember() && validNewGuestPlayer(playerId));
+      allow update: if isAdmin() || (isMember() && validQuizUpdate(playerId));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Accounts ----------
+    match /members/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if isAdmin()
+        && request.resource.data.role in ['admin', 'guest']
+        && str(request.resource.data.name, 120);
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
+
+    // ---------- Admin-only private data ----------
+    match /memberSecrets/{uid} {
+      allow read, write: if isAdmin();
+    }
+
+    match /invitees/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /finances/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // Historical RSVP responses: preserved, readable by admins only, never edited.
+    match /rsvps/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /migrations/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // Everything else is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

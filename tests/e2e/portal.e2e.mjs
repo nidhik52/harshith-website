@@ -1,0 +1,296 @@
+// End-to-end test: real Chromium against the Vite dev server + Firebase emulators.
+// Run via `npm run test:e2e` (starts emulators and the dev server).
+import { createRequire } from "node:module";
+// Playwright may be installed globally (resolved through NODE_PATH) or locally.
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require("playwright");
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:5199";
+const PROJECT = process.env.E2E_PROJECT || "demo-harshith-nidhi";
+const AUTH = "http://127.0.0.1:9099";
+const ADMIN = { email: "e2e-admin@example.com", password: "admin-pass-123" };
+const GUEST = { username: "guest_e2e", password: "vivah-e2e-1" };
+const SHOTS = process.env.E2E_SCREENSHOT_DIR || "test-results/e2e";
+mkdirSync(SHOTS, { recursive: true });
+
+const results = [];
+const step = async (name, fn) => {
+  const started = Date.now();
+  try {
+    await fn();
+    results.push({ name, ok: true, ms: Date.now() - started });
+    console.log(`  ✓ ${name}`);
+  } catch (error) {
+    results.push({ name, ok: false, error: error.message });
+    console.log(`  ✗ ${name}\n    ${error.message.split("\n").join("\n    ")}`);
+    throw error;
+  }
+};
+
+const createVerifiedAdmin = async () => {
+  await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: "DELETE" });
+  await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
+  const res = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...ADMIN, returnSecureToken: true })
+  });
+  const { localId } = await res.json();
+  await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer owner" },
+    body: JSON.stringify({ localId, emailVerified: true })
+  });
+};
+
+// A small, valid PNG generated in-memory (unique per run so de-dup doesn't trip).
+const makePng = (seed) => {
+  const base64 =
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==";
+  const bytes = Buffer.from(base64, "base64");
+  return Buffer.concat([bytes, Buffer.from(`seed-${seed}`)]); // trailing bytes are ignored by decoders
+};
+
+const signIn = async (page, user, password) => {
+  await page.goto(BASE);
+  await page.getByLabel(/username/i).fill(user);
+  await page.getByLabel(/password/i).fill(password);
+  await page.getByRole("button", { name: /enter wedding portal/i }).click();
+};
+
+const main = async () => {
+  await createVerifiedAdmin();
+  const browser = await chromium.launch();
+  const consoleErrors = [];
+  const watch = (page, label) => {
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && !/favicon|ERR_BLOCKED|net::ERR|Failed to load resource/.test(msg.text())) {
+        consoleErrors.push(`[${label}] ${msg.text()}`);
+      }
+    });
+    page.on("pageerror", (err) => consoleErrors.push(`[${label}] pageerror ${err.message}`));
+  };
+
+  const adminCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  const admin = await adminCtx.newPage();
+  watch(admin, "admin");
+  const photoTitle = `E2E Haldi ${Date.now()}`;
+
+  try {
+    await step("unauthenticated visitor sees only the sign-in screen (no account list)", async () => {
+      await admin.goto(BASE);
+      await admin.getByRole("button", { name: /enter wedding portal/i }).waitFor();
+      assert.equal(await admin.getByText(/administrator$/i).count(), 0);
+      await admin.screenshot({ path: join(SHOTS, "01-login.png") });
+    });
+
+    await step("wrong password is rejected with a message", async () => {
+      await signIn(admin, ADMIN.email, "wrong-password");
+      await admin.getByRole("alert").filter({ hasText: /invalid username or password/i }).waitFor();
+    });
+
+    await step("verified bootstrap admin signs in and lands on the admin suite", async () => {
+      await signIn(admin, ADMIN.email, ADMIN.password);
+      await admin.getByRole("heading", { name: /admin command suite/i }).waitFor({ timeout: 20000 });
+      await admin.getByText(/published to the shared database/i).waitFor({ timeout: 20000 });
+      assert.equal(await admin.getByText(/rsvp/i).count(), 0, "admin suite must not show RSVP");
+      await admin.screenshot({ path: join(SHOTS, "02-admin.png") });
+    });
+
+    await step("admin creates a guest login in User Master", async () => {
+      await admin.getByRole("button", { name: /user master/i }).click();
+      await admin.getByRole("button", { name: /create user account/i }).click();
+      await admin.getByPlaceholder("e.g. Suresh Nayak").fill("E2E Guest");
+      await admin.getByPlaceholder("e.g. guest_suresh").fill(GUEST.username);
+      await admin.getByPlaceholder("e.g. vivah2026").fill(GUEST.password);
+      await admin.getByRole("button", { name: /^create user$/i }).click();
+      await admin.getByText(/login created for e2e guest/i).waitFor({ timeout: 20000 });
+      await admin.getByRole("cell", { name: GUEST.username }).waitFor();
+    });
+
+    await step("admin uploads a photo with progress; it is stored and listed", async () => {
+      await admin.getByRole("button", { name: /view portal/i }).click();
+      await admin.locator("#gallery").scrollIntoViewIfNeeded();
+      await admin.getByRole("button", { name: /add photos/i }).click();
+      await admin.getByLabel(/^title/i).fill(photoTitle);
+      await admin.getByTestId("photo-file-input").setInputFiles({ name: "haldi.png", mimeType: "image/png", buffer: makePng(Date.now()) });
+      await admin.getByRole("button", { name: /^upload$/i }).click();
+      await admin.getByLabel("Uploaded").waitFor({ timeout: 30000 });
+      await admin.getByRole("button", { name: "Close" }).first().click();
+      await admin.getByRole("heading", { name: photoTitle }).waitFor();
+    });
+
+    await step("duplicate upload of the same file is refused", async () => {
+      // same bytes as before -> new seed would differ, so reuse the uploaded card's file via a second identical buffer
+      const buffer = makePng("dup");
+      await admin.getByRole("button", { name: /add photos/i }).click();
+      await admin.getByTestId("photo-file-input").setInputFiles({ name: "a.png", mimeType: "image/png", buffer });
+      await admin.getByRole("button", { name: /^upload$/i }).click();
+      await admin.getByLabel("Uploaded").waitFor({ timeout: 30000 });
+      await admin.getByTestId("photo-file-input").setInputFiles({ name: "b.png", mimeType: "image/png", buffer });
+      await admin.getByRole("button", { name: /^upload$/i }).click();
+      await admin.getByText(/already in the gallery/i).waitFor({ timeout: 20000 });
+      await admin.getByRole("button", { name: "Close" }).first().click();
+    });
+
+    await step("unsupported file types are refused before upload", async () => {
+      await admin.getByRole("button", { name: /add photos/i }).click();
+      await admin.getByTestId("photo-file-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+      await admin.getByText(/not a supported image/i).waitFor();
+      await admin.getByRole("button", { name: "Close" }).first().click();
+    });
+
+    let downloadHref;
+    await step("download link serves the stored file as an attachment", async () => {
+      const card = admin.getByTestId("gallery-card").filter({ hasText: photoTitle });
+      downloadHref = await card.getByRole("link", { name: /download/i }).getAttribute("href");
+      assert.match(downloadHref, /127\.0\.0\.1:9199|firebasestorage/);
+      const res = await fetch(downloadHref);
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get("content-disposition") || "", /attachment/);
+      assert.equal(res.headers.get("content-type"), "image/png");
+    });
+
+    const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const guest = await guestCtx.newPage();
+    watch(guest, "guest");
+
+    await step("guest signs in with username and sees the admin's photo (shared data)", async () => {
+      await signIn(guest, GUEST.username, GUEST.password);
+      await guest.locator("#gallery").waitFor({ timeout: 20000 });
+      await guest.getByRole("heading", { name: photoTitle }).waitFor();
+      assert.equal(await guest.getByRole("button", { name: /add photos/i }).count(), 0, "guests must not see upload");
+      assert.equal(await guest.getByText(/^rsvp$/i).count(), 0, "guests must not see RSVP");
+      assert.equal(await guest.locator("#rsvp").count(), 0);
+    });
+
+    await step("data survives a full page refresh", async () => {
+      await guest.reload();
+      await guest.getByRole("heading", { name: photoTitle }).waitFor({ timeout: 20000 });
+    });
+
+    await step("story shows Read more and expands / collapses", async () => {
+      const btn = guest.getByRole("button", { name: /read more of how i met your mother/i });
+      await btn.scrollIntoViewIfNeeded();
+      const collapsedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
+      await btn.click();
+      await guest.getByRole("button", { name: /read less of how i met your mother/i }).waitFor();
+      const expandedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
+      assert.ok(expandedHeight > collapsedHeight * 2, `expanded ${expandedHeight} vs ${collapsedHeight}`);
+      const lines = await guest.locator("#harshith-story .line-clamp-4").count();
+      assert.equal(lines, 0);
+      await guest.getByRole("button", { name: /read less of how i met your mother/i }).click();
+      const clamp = await guest.locator("#harshith-story .line-clamp-4").evaluate((el) => {
+        const lh = parseFloat(getComputedStyle(el).lineHeight);
+        return Math.round(el.offsetHeight / lh);
+      });
+      assert.equal(clamp, 4, `collapsed story shows ${clamp} lines`);
+    });
+
+    await step("horizontal rails scroll with the arrow controls (events, memories, pangath, rituals)", async () => {
+      for (const label of ["Wedding events", "Visual memories gallery", "Royal Pangath dishes", "Sacred rituals"]) {
+        const track = guest.getByRole("region", { name: label });
+        await track.scrollIntoViewIfNeeded();
+        const overflow = await track.evaluate((el) => el.scrollWidth - el.clientWidth);
+        if (overflow <= 4) continue; // fits – controls are hidden by design
+        const right = guest.getByRole("button", { name: new RegExp(`scroll ${label} right`, "i") });
+        await right.click();
+        await guest.waitForFunction((l) => document.querySelector(`[aria-label="${l}"]`).scrollLeft > 0, label, { timeout: 5000 });
+        const pageOverflow = await guest.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert.ok(pageOverflow <= 1, `page overflows horizontally by ${pageOverflow}px`);
+      }
+      await guest.screenshot({ path: join(SHOTS, "03-guest-desktop.png") });
+    });
+
+    await step("Explore section is intact and reachable", async () => {
+      await guest.getByRole("link", { name: /explore/i }).click();
+      await guest.locator("#explore").waitFor();
+      await guest.getByRole("heading", { name: /area gems/i }).waitFor();
+      assert.equal(await guest.locator("#explore [role=region]").count(), 0, "Explore must not be converted to a rail");
+    });
+
+    await step("Elder Wand cursor active on desktop; click targets unaffected", async () => {
+      assert.equal(await guest.evaluate(() => document.documentElement.classList.contains("wand-cursor")), true);
+      const cursor = await guest.evaluate(() => getComputedStyle(document.body).cursor);
+      assert.match(cursor, /elder-wand\.svg/);
+      const buttonCursor = await guest.locator("button").first().evaluate((el) => getComputedStyle(el).cursor);
+      assert.match(buttonCursor, /elder-wand-active\.svg/);
+      await guest.mouse.move(400, 400);
+      await guest.mouse.move(460, 430, { steps: 6 });
+      assert.equal(await guest.locator("canvas.wand-trail").count(), 1);
+      assert.equal(await guest.locator("canvas.wand-trail").evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+    });
+
+    await step("guest cannot write protected data even via the SDK", async () => {
+      // Use the guest's real ID token (from the SDK's IndexedDB persistence) against the REST API.
+      const token = await guest.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open("firebaseLocalStorageDb");
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const tx = open.result.transaction("firebaseLocalStorage", "readonly");
+              const all = tx.objectStore("firebaseLocalStorage").getAll();
+              all.onsuccess = () => resolve(all.result.find((r) => r.value?.stsTokenManager)?.value.stsTokenManager.accessToken);
+            };
+          })
+      );
+      assert.ok(token, "guest ID token found");
+      const base = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+      const write = await fetch(`${base}/site/details`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: { couple: { stringValue: "hacked" } } })
+      });
+      const read = await fetch(`${base}/invitees`, { headers: { Authorization: `Bearer ${token}` } });
+      const outcome = write.status === 403 && read.status === 403 ? "permission-denied" : `write ${write.status} / read ${read.status}`;
+      assert.equal(outcome, "permission-denied");
+    });
+
+    await step("admin deletes the photo; guest view updates in real time", async () => {
+      admin.once("dialog", (d) => d.accept());
+      const card = admin.getByTestId("gallery-card").filter({ hasText: photoTitle });
+      await card.getByRole("button", { name: /remove/i }).click();
+      await admin.getByText(/photo removed/i).waitFor({ timeout: 20000 });
+      await guest.getByRole("heading", { name: photoTitle }).waitFor({ state: "detached", timeout: 20000 });
+      const gone = await fetch(downloadHref);
+      assert.ok([403, 404].includes(gone.status), `deleted file must no longer be served (got ${gone.status})`);
+    });
+
+    const mobileCtx = await browser.newContext({ ...devices["Pixel 7"] });
+    const mobile = await mobileCtx.newPage();
+    watch(mobile, "mobile");
+
+    await step("mobile: no custom cursor, no page overflow, bottom nav without RSVP", async () => {
+      await signIn(mobile, GUEST.username, GUEST.password);
+      await mobile.locator("#gallery").waitFor({ timeout: 20000 });
+      assert.equal(await mobile.evaluate(() => document.documentElement.classList.contains("wand-cursor")), false);
+      const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 1, `mobile page overflows by ${overflow}px`);
+      const nav = mobile.getByRole("navigation", { name: /mobile section navigation/i });
+      assert.equal(await nav.getByText(/rsvp/i).count(), 0);
+      await nav.getByText("Memories").click();
+      await mobile.waitForTimeout(800);
+      const track = mobile.getByRole("region", { name: "Wedding events" });
+      await track.scrollIntoViewIfNeeded();
+      await track.evaluate((el) => el.scrollBy({ left: 300 }));
+      await mobile.waitForTimeout(300);
+      assert.ok((await track.evaluate((el) => el.scrollLeft)) > 0, "events rail scrolls on mobile");
+      await mobile.screenshot({ path: join(SHOTS, "04-guest-mobile.png") });
+    });
+
+    await step("no runtime errors in the browser console", async () => {
+      assert.deepEqual(consoleErrors, []);
+    });
+  } finally {
+    await browser.close();
+    writeFileSync(join(SHOTS, "results.json"), JSON.stringify(results, null, 2));
+    const failed = results.filter((r) => !r.ok).length;
+    console.log(`\nE2E: ${results.length - failed} passed, ${failed} failed`);
+  }
+};
+
+main().catch(() => process.exit(1));

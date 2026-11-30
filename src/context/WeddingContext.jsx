@@ -1,813 +1,613 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  sendEmailVerification
+} from "firebase/auth";
 import {
   WEDDING_DETAILS,
   THEMES_DATA,
   INITIAL_EVENTS,
   INITIAL_GAME_ROUNDS,
-  INITIAL_PLAYERS,
-  INITIAL_INVITEES,
-  INITIAL_FINANCES,
-  INITIAL_USERS,
-  INITIAL_PHOTOS,
-  INITIAL_RSVPS
+  INITIAL_PHOTOS
 } from "../data/mockData";
-import { broadcastEvent, subscribeToSyncEvents } from "../services/firebase";
+import { getFirebase, isFirebaseConfigured, toAuthEmail, usernameFromEmail } from "../services/firebase";
+import {
+  COL,
+  SITE_DOCS,
+  subscribeCollection,
+  subscribePhotos,
+  subscribeSite,
+  upsertDoc,
+  createDoc,
+  patchDoc,
+  removeDoc,
+  saveOrderedCollection,
+  saveWeddingDetails,
+  addTeamBonus,
+  awardPlayerPoints as awardPlayerPointsDb,
+  submitQuizResult,
+  ensureGuestPlayer,
+  getMember,
+  writeInChunks
+} from "../services/weddingData";
+import {
+  createMemberAccount,
+  ensureBootstrapAdminProfile,
+  updateMemberProfile,
+  revokeMember,
+  generatePassword
+} from "../services/accounts";
+import {
+  uploadPhoto as uploadPhotoToStorage,
+  addLinkPhoto,
+  deletePhotoRecord
+} from "../services/photoService";
+import { readLegacyData, seedDefaults } from "../services/migration";
 
 const WeddingContext = createContext(null);
 
-const readStoredJSON = (key, fallback, isValid = () => true) => {
+const THEME_KEY = "wedding_active_theme"; // per-device display preference only
+
+const readTheme = () => {
   try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === null) return fallback;
-
-    const parsed = JSON.parse(raw);
-    if (!isValid(parsed)) {
-      console.warn(`Ignoring invalid saved data for "${key}".`);
-      return fallback;
-    }
-
-    return parsed;
-  } catch (error) {
-    console.warn(`Unable to read saved data for "${key}".`, error);
-    return fallback;
+    const saved = window.localStorage.getItem(THEME_KEY);
+    return THEMES_DATA[saved] ? saved : "coastal";
+  } catch {
+    return "coastal";
   }
 };
 
-const readStoredString = (key, fallback) => {
-  try {
-    return window.localStorage.getItem(key) || fallback;
-  } catch (error) {
-    console.warn(`Unable to read saved data for "${key}".`, error);
-    return fallback;
+const friendlyError = (error) => {
+  const code = error?.code || "";
+  if (code.includes("permission-denied")) return "You don't have permission to do that.";
+  if (code.includes("unavailable") || code.includes("network")) return "Network problem – the change will retry when you're back online.";
+  if (code.includes("unauthenticated")) return "Your session has expired. Please sign in again.";
+  if (code.includes("quota") || code.includes("resource-exhausted")) return "The service is busy right now. Please try again shortly.";
+  return error?.message || "Something went wrong.";
+};
+
+const loginErrorMessage = (error) => {
+  switch (error?.code) {
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+    case "auth/invalid-email":
+      return "Invalid username or password. Please verify credentials.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Please wait a few minutes and try again.";
+    case "auth/network-request-failed":
+      return "Network error – please check your connection.";
+    case "auth/user-disabled":
+      return "This account has been disabled.";
+    default:
+      return error?.message || "Sign-in failed. Please try again.";
   }
 };
 
-const isStoredObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const financeStatus = (agreed, paid) => (paid >= agreed ? "Paid in Full" : paid > 0 ? "Partially Paid" : "Unpaid");
 
-const writeStoredValue = (key, value) => {
-  try {
-    const serialized = typeof value === "string" ? value : JSON.stringify(value);
-    if (window.localStorage.getItem(key) === serialized) return;
-    window.localStorage.setItem(key, serialized);
-  } catch (error) {
-    console.error(`Unable to save data for "${key}".`, error);
-  }
-};
-
-const removeStoredValue = (key) => {
-  try {
-    window.localStorage.removeItem(key);
-  } catch (error) {
-    console.error(`Unable to remove saved data for "${key}".`, error);
-  }
-};
+const COLLECTION_KEYS = ["site", "events", "photos", "gameRounds", "players"];
 
 export const WeddingProvider = ({ children }) => {
-  const [weddingDetails, setWeddingDetails] = useState(() => {
-    const saved = readStoredJSON("wedding_details_v3", WEDDING_DETAILS, isStoredObject);
-    return { ...WEDDING_DETAILS, ...saved };
-  });
+  const configured = isFirebaseConfigured();
+  const fb = useMemo(() => {
+    if (!configured) return null;
+    try {
+      return getFirebase();
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }, [configured]);
 
-  // Active theme: "coastal" (Ocean Blue / GSB) or "forest" (Forest Green / Dandeli)
-  const [activeTheme, setActiveTheme] = useState(() => {
-    const saved = readStoredString("wedding_active_theme", "coastal");
-    return THEMES_DATA[saved] ? saved : "coastal";
-  });
-
-  // Current logged in user: null means needs login
-  const [currentUser, setCurrentUser] = useState(() => {
-    return readStoredJSON("wedding_current_user", null, (value) => value === null || isStoredObject(value));
-  });
-
-  // Registered guest profile for games/passes
-  const [registeredUser, setRegisteredUser] = useState(() => {
-    return readStoredJSON("wedding_registered_user", null, (value) => value === null || isStoredObject(value));
-  });
-
-  // Players list for interactive games
-  const [players, setPlayers] = useState(() => {
-    return readStoredJSON("wedding_players", INITIAL_PLAYERS, Array.isArray);
-  });
-
-  // Game rounds and interactive challenges with QR code
-  const [gameRounds, setGameRounds] = useState(() => {
-    return readStoredJSON("wedding_game_rounds", INITIAL_GAME_ROUNDS, Array.isArray);
-  });
-
-  // Team bonuses (Groom / Coastal vs Bride / Forest)
-  const [teamBonuses, setTeamBonuses] = useState(() => {
-    return readStoredJSON("wedding_team_bonuses", { groom: 50, bride: 40 }, isStoredObject);
-  });
-
-  // Ceremonies and events
-  const [events, setEvents] = useState(() => {
-    const parsed = readStoredJSON("wedding_events", INITIAL_EVENTS, Array.isArray);
-    const mergedDefaults = INITIAL_EVENTS.map(initial => {
-      const found = parsed.find(event => event.id === initial.id);
-      return found ? { ...initial, ...found } : initial;
-    });
-    const customEvents = parsed.filter(
-      savedEvent => !INITIAL_EVENTS.some(initial => initial.id === savedEvent.id)
-    );
-    return [...mergedDefaults, ...customEvents];
-  });
-
-  // Guest invitees list
-  const [invitees, setInvitees] = useState(() => {
-    return readStoredJSON("wedding_invitees", INITIAL_INVITEES, Array.isArray);
-  });
-
-  // Marriage finances & quotations
-  const [finances, setFinances] = useState(() => {
-    return readStoredJSON("wedding_finances", INITIAL_FINANCES, Array.isArray);
-  });
-
-  // User master credentials
-  const [users, setUsers] = useState(() => {
-    return readStoredJSON("wedding_users", INITIAL_USERS, Array.isArray);
-  });
-
-  // RSVPs
-  const [rsvps, setRsvps] = useState(() => {
-    return readStoredJSON("wedding_rsvps", INITIAL_RSVPS, Array.isArray);
-  });
-
-  // Photos
-  const [photos, setPhotos] = useState(() => {
-    const parsed = readStoredJSON("wedding_photos", INITIAL_PHOTOS, Array.isArray);
-    const mergedDefaults = INITIAL_PHOTOS.map(initial => {
-      const found = parsed.find(photo => photo.id === initial.id);
-      return found ? { ...initial, ...found } : initial;
-    });
-    const customPhotos = parsed.filter(
-      savedPhoto => !INITIAL_PHOTOS.some(initial => initial.id === savedPhoto.id)
-    );
-    return [...mergedDefaults, ...customPhotos];
-  });
-
-  const setSyncedEvents = (update) => {
-    setEvents((previous) => {
-      const next = typeof update === "function" ? update(previous) : update;
-      writeStoredValue("wedding_events", next);
-      broadcastEvent("EVENTS_UPDATED", next);
-      return next;
-    });
-  };
-
-  const setSyncedPhotos = (update) => {
-    setPhotos((previous) => {
-      const next = typeof update === "function" ? update(previous) : update;
-      writeStoredValue("wedding_photos", next);
-      broadcastEvent("PHOTOS_UPDATED", next);
-      return next;
-    });
-  };
-
-  // Navigation & View Mode
-  const [viewMode, setViewMode] = useState(() => {
-    const savedUser = readStoredJSON("wedding_current_user", null);
-    return savedUser?.role === "admin" ? "admin" : "guest";
-  });
-
+  // ---------- UI state ----------
+  const [activeTheme, setActiveTheme] = useState(readTheme);
+  const [viewMode, setViewMode] = useState("guest");
   const [adminTab, setAdminTab] = useState("overview");
   const [activeMobileTab, setActiveMobileTab] = useState("home");
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const notificationId = useRef(0);
 
-  // Sync to LocalStorage
-  useEffect(() => {
-    writeStoredValue("wedding_details_v3", weddingDetails);
-  }, [weddingDetails]);
+  // ---------- Auth state ----------
+  // authStatus: loading | signedOut | ready | needsVerification | unauthorized | error
+  const [authStatus, setAuthStatus] = useState(fb ? "loading" : "signedOut");
+  const [authUser, setAuthUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authError, setAuthError] = useState("");
+
+  // ---------- Data ----------
+  const [site, setSite] = useState({});
+  const [dbEvents, setDbEvents] = useState([]);
+  const [dbPhotos, setDbPhotos] = useState([]);
+  const [dbRounds, setDbRounds] = useState([]);
+  const [players, setPlayers] = useState([]);
+  const [invitees, setInvitees] = useState([]);
+  const [finances, setFinances] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [memberSecrets, setMemberSecrets] = useState([]);
+  const [loaded, setLoaded] = useState({});
+  const [dataError, setDataError] = useState("");
+  const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
+
+  const isAdmin = currentUser?.role === "admin";
+
+  // ---------- Notifications ----------
+  const dismissNotification = useCallback((id) => {
+    setNotifications((list) => list.filter((n) => n.id !== id));
+  }, []);
+
+  const notify = useCallback(
+    (message, type = "info", timeout = 4500) => {
+      const id = ++notificationId.current;
+      setNotifications((list) => [...list.slice(-3), { id, message, type }]);
+      if (timeout) setTimeout(() => dismissNotification(id), timeout);
+      return id;
+    },
+    [dismissNotification]
+  );
+
+  // Runs a write; surfaces failures instead of failing silently.
+  const guard = useCallback(
+    async (operation, { success, rethrow = false } = {}) => {
+      try {
+        const result = await operation();
+        if (success) notify(success, "success");
+        return result;
+      } catch (error) {
+        console.error(error);
+        notify(friendlyError(error), "error", 7000);
+        if (rethrow) throw error;
+        return undefined;
+      }
+    },
+    [notify]
+  );
 
   useEffect(() => {
-    writeStoredValue("wedding_active_theme", activeTheme);
+    const online = () => setIsOffline(false);
+    const offline = () => setIsOffline(true);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
+    return () => {
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(THEME_KEY, activeTheme);
+    } catch {
+      /* preference only */
+    }
   }, [activeTheme]);
 
-  useEffect(() => {
-    if (currentUser) {
-      writeStoredValue("wedding_current_user", currentUser);
-    } else {
-      removeStoredValue("wedding_current_user");
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    if (registeredUser) {
-      writeStoredValue("wedding_registered_user", registeredUser);
-    } else {
-      removeStoredValue("wedding_registered_user");
-    }
-  }, [registeredUser]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_players", players);
-    broadcastEvent("PLAYERS_UPDATED", players);
-  }, [players]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_game_rounds", gameRounds);
-    broadcastEvent("ROUNDS_UPDATED", gameRounds);
-  }, [gameRounds]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_team_bonuses", teamBonuses);
-    broadcastEvent("BONUSES_UPDATED", teamBonuses);
-  }, [teamBonuses]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_events", events);
-  }, [events]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_invitees", invitees);
-  }, [invitees]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_finances", finances);
-  }, [finances]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_users", users);
-  }, [users]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_rsvps", rsvps);
-  }, [rsvps]);
-
-  useEffect(() => {
-    writeStoredValue("wedding_photos", photos);
-  }, [photos]);
-
-  // Keep the same site's open tabs aligned without echoing storage events back and forth.
-  useEffect(() => {
-    const handleStorageChange = (event) => {
-      if (!event.key) return;
-      if (event.key === "wedding_active_theme") {
-        if (event.newValue && THEMES_DATA[event.newValue]) setActiveTheme(event.newValue);
+  // ---------- Authentication ----------
+  const resolveMember = useCallback(
+    async (user) => {
+      if (!fb) return;
+      if (!user) {
+        setAuthUser(null);
+        setCurrentUser(null);
+        setAuthStatus("signedOut");
         return;
       }
-
-      let value;
+      setAuthUser(user);
+      setAuthStatus("loading");
       try {
-        value = event.newValue === null ? null : JSON.parse(event.newValue);
+        let member = await getMember(fb.db, user.uid);
+        if (!member) {
+          // Possibly a bootstrap administrator (deploy-time allowlist). Rules decide.
+          try {
+            await ensureBootstrapAdminProfile(fb.db, user);
+            member = await getMember(fb.db, user.uid);
+          } catch {
+            setCurrentUser(null);
+            const isGuestLogin = usernameFromEmail(user.email) !== String(user.email || "").toLowerCase();
+            setAuthStatus(user.emailVerified || isGuestLogin ? "unauthorized" : "needsVerification");
+            return;
+          }
+        }
+        const profile = { ...member, id: user.uid, uid: user.uid, email: user.email };
+        setCurrentUser(profile);
+        setViewMode(profile.role === "admin" ? "admin" : "guest");
+        if (profile.side === "groom") setActiveTheme("coastal");
+        if (profile.side === "bride") setActiveTheme("forest");
+        setAuthStatus("ready");
+        if (profile.role !== "admin") {
+          ensureGuestPlayer(fb.db, profile).catch((error) => console.warn("Player profile not created", error));
+        }
       } catch (error) {
-        console.warn(`Ignoring invalid saved data for "${event.key}".`, error);
-        return;
+        console.error(error);
+        setAuthError(friendlyError(error));
+        setAuthStatus("error");
       }
+    },
+    [fb]
+  );
 
-      switch (event.key) {
-        case "wedding_details_v3":
-          if (value && typeof value === "object" && !Array.isArray(value)) {
-            setWeddingDetails({ ...WEDDING_DETAILS, ...value });
-          }
-          break;
-        case "wedding_current_user":
-          if (value === null || isStoredObject(value)) {
-            setCurrentUser(value);
-            setViewMode(value?.role === "admin" ? "admin" : "guest");
-          }
-          break;
-        case "wedding_registered_user":
-          if (value === null || isStoredObject(value)) setRegisteredUser(value);
-          break;
-        case "wedding_players":
-          if (Array.isArray(value)) setPlayers(value);
-          break;
-        case "wedding_game_rounds":
-          if (Array.isArray(value)) setGameRounds(value);
-          break;
-        case "wedding_team_bonuses":
-          if (isStoredObject(value)) setTeamBonuses(value);
-          break;
-        case "wedding_events":
-          if (Array.isArray(value)) setEvents(value);
-          break;
-        case "wedding_invitees":
-          if (Array.isArray(value)) setInvitees(value);
-          break;
-        case "wedding_finances":
-          if (Array.isArray(value)) setFinances(value);
-          break;
-        case "wedding_users":
-          if (Array.isArray(value)) setUsers(value);
-          break;
-        case "wedding_rsvps":
-          if (Array.isArray(value)) setRsvps(value);
-          break;
-        case "wedding_photos":
-          if (Array.isArray(value)) setPhotos(value);
-          break;
-        default:
-          break;
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, []);
-
-  // Listen to cross-tab live sync events
   useEffect(() => {
-    const unsubscribe = subscribeToSyncEvents((event) => {
-      if (event.type === "PLAYERS_UPDATED" && Array.isArray(event.payload)) {
-        setPlayers(event.payload);
-      }
-      if (event.type === "WEDDING_DETAILS_UPDATED" && event.payload) {
-        setWeddingDetails((previous) => ({
-          ...WEDDING_DETAILS,
-          ...previous,
-          ...event.payload
-        }));
-      }
-      if (event.type === "ROUNDS_UPDATED" && Array.isArray(event.payload)) {
-        setGameRounds(event.payload);
-      }
-      if (event.type === "BONUSES_UPDATED" && event.payload) {
-        setTeamBonuses(event.payload);
-      }
-      if (event.type === "EVENTS_UPDATED" && Array.isArray(event.payload)) {
-        setEvents(event.payload);
-      }
-      if (event.type === "PHOTOS_UPDATED" && Array.isArray(event.payload)) {
-        setPhotos(event.payload);
-      }
+    if (!fb) return undefined;
+    return onAuthStateChanged(fb.auth, (user) => {
+      resolveMember(user);
     });
-    return unsubscribe;
-  }, []);
+  }, [fb, resolveMember]);
 
-  // Compute live team scores
-  const bridePlayerScore = players
-    .filter((p) => p.side === "bride")
-    .reduce((acc, curr) => acc + (Number(curr.score) || 0), 0);
-  const groomPlayerScore = players
-    .filter((p) => p.side === "groom")
-    .reduce((acc, curr) => acc + (Number(curr.score) || 0), 0);
-
-  const totalTeamBrideScore = bridePlayerScore + (teamBonuses.bride || 0);
-  const totalTeamGroomScore = groomPlayerScore + (teamBonuses.groom || 0);
-
-  // Switch Theme
-  const switchTheme = (themeName) => {
-    setActiveTheme(themeName);
-  };
-
-  // Update shared wedding details for admin edits and guest views
-  const updateWeddingDetails = (updates) => {
-    setWeddingDetails((previous) => {
-      const next = {
-        ...WEDDING_DETAILS,
-        ...previous,
-        ...updates
-      };
-      writeStoredValue("wedding_details_v3", next);
-      broadcastEvent("WEDDING_DETAILS_UPDATED", next);
-      return next;
-    });
-  };
-
-  // Login handler
-  const login = (username, password) => {
-    const cleanUser = username.trim().toLowerCase();
-    const cleanPass = password.trim();
-
-    const matched = users.find(
-      (u) => u.username.toLowerCase() === cleanUser && u.password === cleanPass
-    );
-
-    if (matched) {
-      setCurrentUser(matched);
-      if (matched.role === "admin") {
-        setViewMode("admin");
-      } else {
-        setViewMode("guest");
-        // Set guest theme preference based on side
-        if (matched.side === "groom") {
-          setActiveTheme("coastal");
-        } else if (matched.side === "bride") {
-          setActiveTheme("forest");
-        }
-        // Also register player if not registered
-        if (!registeredUser) {
-          setRegisteredUser({
-            id: matched.id,
-            name: matched.name,
-            side: matched.side === "both" ? "groom" : matched.side,
-            team: matched.side === "bride" ? "Team Forest (Bride)" : "Team Coastal (Groom)",
-            score: 50,
-            city: "Karnataka"
-          });
-        }
+  const login = useCallback(
+    async (username, password) => {
+      if (!fb) return { success: false, message: "The wedding portal backend is not configured yet." };
+      try {
+        setAuthError("");
+        await signInWithEmailAndPassword(fb.auth, toAuthEmail(username), String(password).trim());
+        return { success: true };
+      } catch (error) {
+        return { success: false, message: loginErrorMessage(error) };
       }
-      return { success: true, user: matched };
-    }
-    return { success: false, message: "Invalid username or password. Please verify credentials." };
-  };
+    },
+    [fb]
+  );
 
-  const logout = () => {
-    setCurrentUser(null);
+  const logout = useCallback(async () => {
     setViewMode("guest");
-    removeStoredValue("wedding_current_user");
-  };
+    setAdminTab("overview");
+    if (fb) await signOut(fb.auth).catch(() => {});
+  }, [fb]);
 
-  // Register Guest in Game
-  const registerGuest = (name, side, city = "Kundapura") => {
-    const prefix = side === "bride" ? "B" : "G";
-    const existingSameSide = players.filter((p) => p.side === side);
-    
-    let maxNum = 0;
-    existingSameSide.forEach((p) => {
-      if (p.id.startsWith(prefix)) {
-        const num = parseInt(p.id.replace(prefix, ""), 10);
-        if (!isNaN(num) && num > maxNum) maxNum = num;
-      }
+  const resendVerification = useCallback(async () => {
+    if (!fb?.auth.currentUser) return;
+    await guard(() => sendEmailVerification(fb.auth.currentUser), {
+      success: "Verification e-mail sent. Open the link, then press “I've verified”."
     });
+  }, [fb, guard]);
 
-    const newId = `${prefix}${maxNum + 1}`;
-    const newPlayer = {
-      id: newId,
-      name: name.trim(),
-      side,
-      team: side === "bride" ? "Team Forest (Bride)" : "Team Coastal (Groom)",
-      score: 0,
-      city: city.trim() || (side === "bride" ? "Dandeli" : "Kundapura"),
-      registeredAt: new Date().toISOString()
+  const recheckAuthorization = useCallback(async () => {
+    const user = fb?.auth.currentUser;
+    if (!user) return;
+    await user.reload();
+    await user.getIdToken(true); // pick up email_verified in the token
+    await resolveMember(fb.auth.currentUser);
+  }, [fb, resolveMember]);
+
+  // ---------- Live data subscriptions ----------
+  useEffect(() => {
+    if (!fb || authStatus !== "ready" || !currentUser) return undefined;
+    setLoaded({});
+    setDataError("");
+    const markLoaded = (key) => setLoaded((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+    const onError = (key) => (error) => {
+      console.error(`Subscription "${key}" failed`, error);
+      markLoaded(key);
+      setDataError(friendlyError(error));
     };
 
-    setPlayers((prev) => [newPlayer, ...prev]);
-    setRegisteredUser(newPlayer);
-    setActiveTheme(side === "bride" ? "forest" : "coastal");
-    return newPlayer;
+    const unsubs = [
+      subscribeSite(fb.db, (data) => { setSite(data); markLoaded("site"); }, onError("site")),
+      subscribeCollection(fb.db, COL.events, (list) => { setDbEvents(list); markLoaded("events"); }, onError("events")),
+      subscribePhotos(fb.db, (list) => { setDbPhotos(list); markLoaded("photos"); }, onError("photos")),
+      subscribeCollection(fb.db, COL.gameRounds, (list) => { setDbRounds(list); markLoaded("gameRounds"); }, onError("gameRounds")),
+      subscribeCollection(fb.db, COL.players, (list) => { setPlayers(list); markLoaded("players"); }, onError("players"))
+    ];
+
+    if (currentUser.role === "admin") {
+      unsubs.push(
+        subscribeCollection(fb.db, COL.invitees, setInvitees, onError("invitees"), (a, b) => b.createdAtMs - a.createdAtMs),
+        subscribeCollection(fb.db, COL.finances, setFinances, onError("finances"), (a, b) => b.createdAtMs - a.createdAtMs),
+        subscribeCollection(fb.db, COL.members, setMembers, onError("members"), (a, b) => b.createdAtMs - a.createdAtMs),
+        subscribeCollection(fb.db, COL.memberSecrets, setMemberSecrets, onError("memberSecrets"))
+      );
+    }
+    return () => unsubs.forEach((unsub) => unsub());
+  }, [fb, authStatus, currentUser]);
+
+  const dataLoading = authStatus === "ready" && COLLECTION_KEYS.some((key) => !loaded[key]);
+  const isSeeded = Boolean(site[SITE_DOCS.meta]?.seededAt);
+
+  // First admin sign-in: publish the bundled default content, unless this browser
+  // holds legacy data (then the admin is asked to migrate it instead).
+  const seedingRef = useRef(false);
+  const [hasLegacyData] = useState(() => Boolean(readLegacyData()));
+  useEffect(() => {
+    if (!fb || !isAdmin || dataLoading || isSeeded || hasLegacyData || seedingRef.current) return;
+    seedingRef.current = true;
+    guard(() => seedDefaults(fb.db, currentUser.uid), { success: "Wedding content published to the shared database." });
+  }, [fb, isAdmin, dataLoading, isSeeded, hasLegacyData, currentUser, guard]);
+
+  // Until the database is seeded, show the bundled content read-only.
+  const weddingDetails = useMemo(
+    () => ({ ...WEDDING_DETAILS, ...(site[SITE_DOCS.details] || {}) }),
+    [site]
+  );
+  const events = isSeeded || dbEvents.length ? dbEvents : INITIAL_EVENTS;
+  const photos = isSeeded || dbPhotos.length ? dbPhotos : INITIAL_PHOTOS;
+  const gameRounds = isSeeded || dbRounds.length ? dbRounds : INITIAL_GAME_ROUNDS;
+  const teamBonuses = site[SITE_DOCS.teamBonuses] || { groom: 50, bride: 40 };
+
+  const registeredUser = useMemo(
+    () => (currentUser && !isAdmin ? players.find((p) => p.id === currentUser.uid) || null : null),
+    [players, currentUser, isAdmin]
+  );
+
+  const users = useMemo(() => {
+    const secrets = new Map(memberSecrets.map((s) => [s.id, s]));
+    return members.map((m) => ({ ...m, uid: m.id, password: secrets.get(m.id)?.password || "" }));
+  }, [members, memberSecrets]);
+
+  // ---------- Scores ----------
+  const sumSide = (side) => players.filter((p) => p.side === side).reduce((acc, p) => acc + (Number(p.score) || 0), 0);
+  const totalTeamBrideScore = sumSide("bride") + (Number(teamBonuses.bride) || 0);
+  const totalTeamGroomScore = sumSide("groom") + (Number(teamBonuses.groom) || 0);
+
+  const db = fb?.db;
+
+  // ---------- Content mutations (admin) ----------
+  const updateWeddingDetails = (updates) =>
+    guard(() => saveWeddingDetails(db, { ...weddingDetails, ...updates }), { success: "Changes saved for all guests." });
+
+  const setEvents = (update) => {
+    const next = typeof update === "function" ? update(events) : update;
+    return guard(() => saveOrderedCollection(db, COL.events, next, dbEvents));
   };
 
-  // Award Points
-  const awardPlayerPoints = (playerId, points, reason = "Game Achievement") => {
-    const pts = Number(points);
-    setPlayers((prev) =>
-      prev.map((p) => {
-        if (p.id === playerId) {
-          const updatedScore = (p.score || 0) + pts;
-          if (registeredUser && registeredUser.id === playerId) {
-            setRegisteredUser({ ...registeredUser, score: updatedScore });
-          }
-          return { ...p, score: updatedScore };
-        }
-        return p;
+  const updateEvent = (id, fields) => {
+    const { id: _id, createdAtMs: _c, ...rest } = fields;
+    return guard(() => upsertDoc(db, COL.events, id, rest), { success: "Event updated." });
+  };
+
+  // ---------- Photos ----------
+  const uploadPhoto = (file, meta, callbacks) =>
+    uploadPhotoToStorage(fb, { ...meta, file, uploadedBy: currentUser?.uid }, callbacks);
+
+  const addPhoto = (photo) =>
+    guard(() => addLinkPhoto(db, photo, currentUser?.uid), { success: "Photo added to the gallery.", rethrow: true });
+
+  const deletePhoto = (idOrPhoto) => {
+    const photo = typeof idOrPhoto === "string" ? photos.find((p) => p.id === idOrPhoto) : idOrPhoto;
+    if (!photo) return Promise.resolve();
+    return guard(() => deletePhotoRecord(fb, photo), { success: "Photo removed." });
+  };
+
+  // ---------- Games ----------
+  const awardPlayerPoints = (playerId, points) => guard(() => awardPlayerPointsDb(db, playerId, points));
+
+  const submitQuizScore = (roundId, points) => {
+    if (!registeredUser) return Promise.resolve();
+    if ((registeredUser.completedRounds || []).includes(roundId)) {
+      notify("You've already played this round – your first score counts.", "info");
+      return Promise.resolve();
+    }
+    return guard(() => submitQuizResult(db, currentUser.uid, roundId, points), { success: `+${points} points recorded!` });
+  };
+
+  const awardTeamPoints = (side, points) => guard(() => addTeamBonus(db, side, points));
+
+  const addGameRound = (round) => {
+    const id = `gm-${Date.now()}`;
+    const item = {
+      id,
+      title: round.title,
+      category: round.category || "Interactive Challenge",
+      desc: round.desc || "",
+      pointsPerWin: Number(round.pointsPerWin) || 20,
+      status: round.status || "Upcoming",
+      winnerSide: null,
+      qrCodeData: `${window.location.origin}/#fun-and-joy`,
+      order: Date.now()
+    };
+    guard(() => createDoc(db, COL.gameRounds, id, item));
+    return item;
+  };
+
+  const updateGameRound = (id, fields) => guard(() => patchDoc(db, COL.gameRounds, id, fields));
+  const deleteGameRound = (id) => guard(() => removeDoc(db, COL.gameRounds, id));
+
+  // ---------- Invitees ----------
+  const toggleInvited = (id) => {
+    const invitee = invitees.find((i) => i.id === id);
+    if (!invitee) return Promise.resolve();
+    return guard(() =>
+      patchDoc(db, COL.invitees, id, {
+        isInvited: !invitee.isInvited,
+        invitedAt: !invitee.isInvited ? new Date().toISOString() : null
       })
     );
   };
 
-  const awardTeamPoints = (side, points, reason = "Team Victory") => {
-    const pts = Number(points);
-    setTeamBonuses((prev) => ({
-      ...prev,
-      [side]: (prev[side] || 0) + pts
-    }));
+  const buildInvitee = (input, index = 0, defaultGuests = 1) => ({
+    id: `inv-${Date.now() + index}-${Math.floor(Math.random() * 1000)}`,
+    name: String(input.name || "").trim(),
+    phone: String(input.phone || "").replace(/[^0-9]/g, ""),
+    category: input.category || "Friends",
+    side: input.side || "Both Sides",
+    guestsCount: Number(input.guestsCount) || defaultGuests,
+    isInvited: Boolean(input.isInvited),
+    city: input.city || "Kundapura",
+    accommodation: input.accommodation || "Not Required",
+    invitedAt: input.isInvited ? new Date().toISOString() : null
+  });
+
+  const addInvitee = (input) => {
+    const { id, ...item } = buildInvitee(input);
+    guard(() => createDoc(db, COL.invitees, id, item), { success: `${item.name} added to the guest list.` });
+    return { id, ...item };
   };
 
-  // Invitee actions (tick / checkbox when invited)
-  const toggleInvited = (id) => {
-    setInvitees((prev) =>
-      prev.map((inv) =>
-        inv.id === id
-          ? {
-              ...inv,
-              isInvited: !inv.isInvited,
-              invitedAt: !inv.isInvited ? new Date().toISOString() : null
-            }
-          : inv
-      )
+  const bulkAddInvitees = (list) => {
+    const items = list.map((input, index) => buildInvitee({ category: "Guest", ...input }, index, 2));
+    return guard(
+      () =>
+        writeInChunks(
+          db,
+          items.map(({ id, ...data }) => ({ name: COL.invitees, id, data: { ...data, createdAt: new Date() } }))
+        ),
+      { success: `${items.length} guests imported.` }
     );
   };
 
-  const addInvitee = (newInv) => {
+  const deleteInvitee = (id) => guard(() => removeDoc(db, COL.invitees, id));
+
+  // ---------- Finances ----------
+  const addExpense = (input) => {
+    const agreed = Number(input.agreedAmount) || 0;
+    const paid = Number(input.paidAmount) || 0;
+    const id = `fin-${Date.now()}`;
     const item = {
-      id: "inv-" + Date.now(),
-      name: newInv.name,
-      phone: (newInv.phone || "").replace(/[^0-9]/g, ""),
-      category: newInv.category || "Friends",
-      side: newInv.side || "Both Sides",
-      guestsCount: Number(newInv.guestsCount) || 1,
-      isInvited: !!newInv.isInvited,
-      city: newInv.city || "Kundapura",
-      accommodation: newInv.accommodation || "Not Required",
-      rsvpStatus: "Pending",
-      invitedAt: newInv.isInvited ? new Date().toISOString() : null
-    };
-    setInvitees((prev) => [item, ...prev]);
-    return item;
-  };
-
-  const bulkAddInvitees = (newList) => {
-    const formatted = newList.map((item, idx) => ({
-      id: "inv-" + (Date.now() + idx),
-      name: item.name.trim(),
-      phone: (item.phone || "").replace(/[^0-9]/g, ""),
-      category: item.category || "Guest",
-      side: item.side || "Both Sides",
-      guestsCount: Number(item.guestsCount) || 2,
-      isInvited: !!item.isInvited,
-      city: item.city || "Kundapura",
-      accommodation: item.accommodation || "Not Required",
-      rsvpStatus: "Pending",
-      invitedAt: item.isInvited ? new Date().toISOString() : null
-    }));
-    setInvitees((prev) => [...formatted, ...prev]);
-  };
-
-  const deleteInvitee = (id) => {
-    setInvitees((prev) => prev.filter((inv) => inv.id !== id));
-  };
-
-  // Marriage Finance Tracker actions (Agreed Amount vs Paid Amount)
-  const addExpense = (newExpense) => {
-    const agreed = Number(newExpense.agreedAmount) || 0;
-    const paid = Number(newExpense.paidAmount) || 0;
-    const item = {
-      id: "fin-" + Date.now(),
-      vendorName: newExpense.vendorName,
-      serviceCategory: newExpense.serviceCategory || "General",
+      vendorName: input.vendorName,
+      serviceCategory: input.serviceCategory || "General",
       agreedAmount: agreed,
       paidAmount: paid,
-      paymentMethod: newExpense.paymentMethod || "UPI (Google Pay)",
-      lastPaymentDate: newExpense.lastPaymentDate || new Date().toISOString().split("T")[0],
-      status: paid >= agreed ? "Paid in Full" : paid > 0 ? "Partially Paid" : "Unpaid",
-      phone: newExpense.phone || "",
-      notes: newExpense.notes || ""
+      paymentMethod: input.paymentMethod || "UPI (Google Pay)",
+      lastPaymentDate: input.lastPaymentDate || new Date().toISOString().split("T")[0],
+      status: financeStatus(agreed, paid),
+      phone: input.phone || "",
+      notes: input.notes || ""
     };
-    setFinances((prev) => [item, ...prev]);
-    return item;
+    guard(() => createDoc(db, COL.finances, id, item), { success: "Expense saved." });
+    return { id, ...item };
   };
 
-  const updateExpense = (id, updatedFields) => {
-    setFinances((prev) =>
-      prev.map((exp) => {
-        if (exp.id === id) {
-          const agreed = updatedFields.agreedAmount !== undefined ? Number(updatedFields.agreedAmount) : exp.agreedAmount;
-          const paid = updatedFields.paidAmount !== undefined ? Number(updatedFields.paidAmount) : exp.paidAmount;
-          return {
-            ...exp,
-            ...updatedFields,
-            agreedAmount: agreed,
-            paidAmount: paid,
-            status: paid >= agreed ? "Paid in Full" : paid > 0 ? "Partially Paid" : "Unpaid"
-          };
-        }
-        return exp;
-      })
+  const updateExpense = (id, fields) => {
+    const existing = finances.find((f) => f.id === id) || {};
+    const agreed = fields.agreedAmount !== undefined ? Number(fields.agreedAmount) : Number(existing.agreedAmount) || 0;
+    const paid = fields.paidAmount !== undefined ? Number(fields.paidAmount) : Number(existing.paidAmount) || 0;
+    const { id: _id, createdAtMs: _c, ...rest } = fields;
+    return guard(() =>
+      patchDoc(db, COL.finances, id, { ...rest, agreedAmount: agreed, paidAmount: paid, status: financeStatus(agreed, paid) })
     );
   };
 
-  const deleteExpense = (id) => {
-    setFinances((prev) => prev.filter((exp) => exp.id !== id));
-  };
+  const deleteExpense = (id) => guard(() => removeDoc(db, COL.finances, id));
 
-  // User Master actions
-  const addUser = (newUser) => {
-    const item = {
-      id: "usr-" + Date.now(),
-      username: newUser.username.trim().toLowerCase(),
-      password: newUser.password.trim(),
-      name: newUser.name.trim(),
-      role: newUser.role || "user",
-      side: newUser.side || "both",
-      phone: newUser.phone || "",
-      avatar: newUser.role === "admin" ? "👑" : newUser.side === "bride" ? "🌿" : "🌊",
-      assignedRoom: newUser.assignedRoom || "Standard"
-    };
-    setUsers((prev) => [item, ...prev]);
-    return item;
-  };
+  // ---------- Accounts (User Master) ----------
+  const addUser = (input) =>
+    guard(() => createMemberAccount(db, input, currentUser?.uid), {
+      success: `Login created for ${input.name}.`,
+      rethrow: true
+    });
 
-  const updateUser = (id, updatedFields) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, ...updatedFields } : u))
-    );
+  const updateUser = (id, fields) => {
+    const existing = members.find((m) => m.id === id) || {};
+    return guard(() => updateMemberProfile(db, id, { role: existing.role, side: existing.side, ...fields }));
   };
 
   const deleteUser = (id) => {
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-  };
-
-  // Auto generate user credentials for invitees who don't have accounts
-  const autoGenerateUsersFromInvitees = () => {
-    const newAccounts = [];
-    invitees.forEach((inv) => {
-      const cleanName = inv.name.toLowerCase().replace(/[^a-z0-9]/g, "");
-      const username = `guest_${cleanName.slice(0, 10)}_${inv.id.slice(-3)}`;
-      const password = `vivah${Math.floor(100 + Math.random() * 900)}`;
-
-      const exists = users.some((u) => u.phone === inv.phone || u.name === inv.name);
-      if (!exists) {
-        newAccounts.push({
-          id: "usr-" + Date.now() + Math.floor(Math.random() * 1000),
-          username,
-          password,
-          name: inv.name,
-          role: "user",
-          side: inv.side.toLowerCase().includes("bride") ? "bride" : inv.side.toLowerCase().includes("groom") ? "groom" : "both",
-          phone: inv.phone,
-          avatar: inv.side.toLowerCase().includes("bride") ? "🌿" : "🌊",
-          assignedRoom: inv.accommodation || "To be allocated"
-        });
-      }
-    });
-
-    if (newAccounts.length > 0) {
-      setUsers((prev) => [...newAccounts, ...prev]);
+    if (id === currentUser?.uid) {
+      notify("You can't remove your own administrator access.", "error");
+      return Promise.resolve();
     }
-    return newAccounts.length;
+    return guard(() => revokeMember(db, id), { success: "Access revoked." });
   };
 
-  // Game & Interactive Challenge actions
-  const addGameRound = (newRound) => {
-    const item = {
-      id: "gm-" + Date.now(),
-      title: newRound.title,
-      category: newRound.category || "Interactive Challenge",
-      desc: newRound.desc || "",
-      pointsPerWin: Number(newRound.pointsPerWin) || 20,
-      status: newRound.status || "Upcoming",
-      winnerSide: null,
-      qrCodeData: `https://harshithwedsnidhi.com/games/gm-${Date.now()}`
-    };
-    setGameRounds((prev) => [...prev, item]);
-    return item;
-  };
+  const createAccountRaw = (input) => createMemberAccount(db, input, currentUser?.uid);
 
-  const updateGameRound = (id, updatedFields) => {
-    setGameRounds((prev) =>
-      prev.map((g) => (g.id === id ? { ...g, ...updatedFields } : g))
-    );
-  };
-
-  const deleteGameRound = (id) => {
-    setGameRounds((prev) => prev.filter((g) => g.id !== id));
-  };
-
-  // Event details update action
-  const updateEvent = (id, updatedFields) => {
-    setSyncedEvents((prev) =>
-      prev.map((evt) => (evt.id === id ? { ...evt, ...updatedFields } : evt))
-    );
-  };
-
-  const addPhoto = (newPhoto) => {
-    const item = {
-      id: "ph-" + Date.now(),
-      title: newPhoto.title.trim(),
-      category: newPhoto.category || "Lovely Memories",
-      url: newPhoto.url.trim(),
-      caption: (newPhoto.caption || "").trim()
-    };
-    setSyncedPhotos((prev) => [item, ...prev]);
-    return item;
-  };
-
-  const deletePhoto = (id) => {
-    setSyncedPhotos((prev) => prev.filter((photo) => photo.id !== id));
-  };
-
-  // RSVP submission
-  const submitRsvp = (rsvpData) => {
-    const normalizedPhone = String(rsvpData.phone || "").replace(/\D/g, "");
-    const normalizedName = String(rsvpData.name || "").trim().toLowerCase();
-    const matchingRsvp = rsvps.find((rsvp) =>
-      (normalizedPhone && String(rsvp.phone || "").replace(/\D/g, "") === normalizedPhone) ||
-      String(rsvp.name || "").trim().toLowerCase() === normalizedName
-    );
-    const item = {
-      id: matchingRsvp?.id || "rsvp-" + Date.now(),
-      name: String(rsvpData.name || "").trim(),
-      phone: normalizedPhone,
-      side: rsvpData.side || "Both Sides",
-      guestsCount: Math.max(1, Number(rsvpData.guestsCount) || 1),
-      events: Array.isArray(rsvpData.events) ? rsvpData.events : ["evt-muhurtham"],
-      dietary: rsvpData.dietary || "Traditional GSB Vegetarian Feast",
-      accommodation: rsvpData.accommodation || "Not Required",
-      submittedAt: new Date().toISOString()
-    };
-    setRsvps((prev) => [
-      item,
-      ...prev.filter((rsvp) =>
-        !(
-          (normalizedPhone && String(rsvp.phone || "").replace(/\D/g, "") === normalizedPhone) ||
-          String(rsvp.name || "").trim().toLowerCase() === normalizedName
-        )
-      )
-    ]);
-
-    // Update invitee if found by phone or name
-    setInvitees((prev) => {
-      const hasPhoneMatch = normalizedPhone && prev.some(
-        (invitee) => String(invitee.phone || "").replace(/\D/g, "") === normalizedPhone
+  const autoGenerateUsersFromInvitees = async () => {
+    let created = 0;
+    const failures = [];
+    for (const inv of invitees) {
+      const exists = members.some(
+        (u) => (inv.phone && u.phone === inv.phone) || u.name === inv.name || u.inviteeId === inv.id
       );
-      return prev.map((invitee) => {
-        const matches = hasPhoneMatch
-          ? String(invitee.phone || "").replace(/\D/g, "") === normalizedPhone
-          : String(invitee.name || "").trim().toLowerCase() === normalizedName;
-        return matches
-          ? {
-              ...invitee,
-              rsvpStatus: "Confirmed",
-              guestsCount: Math.max(1, Number(rsvpData.guestsCount) || invitee.guestsCount || 1),
-              accommodation: rsvpData.accommodation || invitee.accommodation
-            }
-          : invitee;
-      });
-    });
-
-    return item;
+      if (exists) continue;
+      const cleanName = String(inv.name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const sideText = String(inv.side || "").toLowerCase();
+      try {
+        await createMemberAccount(
+          db,
+          {
+            username: `guest_${cleanName.slice(0, 10) || "invitee"}_${String(inv.id).slice(-3).replace(/[^a-z0-9]/gi, "0")}`,
+            password: generatePassword(),
+            name: inv.name,
+            role: "guest",
+            side: sideText.includes("bride") ? "bride" : sideText.includes("groom") ? "groom" : "both",
+            phone: inv.phone,
+            assignedRoom: inv.accommodation || "To be allocated",
+            inviteeId: inv.id
+          },
+          currentUser?.uid
+        );
+        created += 1;
+      } catch (error) {
+        failures.push(`${inv.name}: ${error.message}`);
+      }
+    }
+    if (failures.length) notify(`${failures.length} login(s) could not be created. ${failures[0]}`, "error", 9000);
+    return created;
   };
 
-  const deleteRsvp = (id) => {
-    const deleted = rsvps.find((rsvp) => rsvp.id === id);
-    setRsvps((prev) => prev.filter((rsvp) => rsvp.id !== id));
-    if (!deleted) return;
+  const value = {
+    // backend / status
+    firebase: fb,
+    isBackendConfigured: Boolean(fb),
+    authStatus,
+    authUser,
+    authError,
+    dataLoading,
+    dataError,
+    isOffline,
+    isSeeded,
+    hasLegacyData,
+    notifications,
+    notify,
+    dismissNotification,
+    resendVerification,
+    recheckAuthorization,
+    createAccountRaw,
 
-    const deletedPhone = String(deleted.phone || "").replace(/\D/g, "");
-    const deletedName = String(deleted.name || "").trim().toLowerCase();
-    const responseStillExists = rsvps.some((rsvp) => {
-      if (rsvp.id === id) return false;
-      return deletedPhone
-        ? String(rsvp.phone || "").replace(/\D/g, "") === deletedPhone
-        : String(rsvp.name || "").trim().toLowerCase() === deletedName;
-    });
-    if (responseStillExists) return;
-
-    setInvitees((prev) => {
-      const hasPhoneMatch = deletedPhone && prev.some(
-        (invitee) => String(invitee.phone || "").replace(/\D/g, "") === deletedPhone
-      );
-      return prev.map((invitee) => {
-        const matches = hasPhoneMatch
-          ? String(invitee.phone || "").replace(/\D/g, "") === deletedPhone
-          : String(invitee.name || "").trim().toLowerCase() === deletedName;
-        return matches ? { ...invitee, rsvpStatus: "Pending" } : invitee;
-      });
-    });
+    weddingDetails,
+    updateWeddingDetails,
+    activeTheme,
+    switchTheme: setActiveTheme,
+    themeData: THEMES_DATA[activeTheme] || THEMES_DATA.coastal,
+    currentUser,
+    isAdmin,
+    login,
+    logout,
+    registeredUser,
+    players,
+    gameRounds,
+    teamBonuses,
+    totalTeamBrideScore,
+    totalTeamGroomScore,
+    awardPlayerPoints,
+    submitQuizScore,
+    awardTeamPoints,
+    events,
+    setEvents,
+    updateEvent,
+    invitees,
+    toggleInvited,
+    addInvitee,
+    bulkAddInvitees,
+    deleteInvitee,
+    finances,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    users,
+    addUser,
+    updateUser,
+    deleteUser,
+    autoGenerateUsersFromInvitees,
+    addGameRound,
+    updateGameRound,
+    deleteGameRound,
+    photos,
+    uploadPhoto,
+    addPhoto,
+    deletePhoto,
+    viewMode,
+    setViewMode,
+    adminTab,
+    setAdminTab,
+    activeMobileTab,
+    setActiveMobileTab,
+    isMusicPlaying,
+    setIsMusicPlaying
   };
 
-  return (
-    <WeddingContext.Provider
-      value={{
-        weddingDetails,
-        setWeddingDetails,
-        updateWeddingDetails,
-        activeTheme,
-        switchTheme,
-        themeData: THEMES_DATA[activeTheme] || THEMES_DATA.coastal,
-        currentUser,
-        login,
-        logout,
-        registeredUser,
-        setRegisteredUser,
-        registerGuest,
-        players,
-        gameRounds,
-        teamBonuses,
-        totalTeamBrideScore,
-        totalTeamGroomScore,
-        awardPlayerPoints,
-        awardTeamPoints,
-        events,
-        setEvents: setSyncedEvents,
-        updateEvent,
-        invitees,
-        toggleInvited,
-        addInvitee,
-        bulkAddInvitees,
-        deleteInvitee,
-        finances,
-        addExpense,
-        updateExpense,
-        deleteExpense,
-        users,
-        addUser,
-        updateUser,
-        deleteUser,
-        autoGenerateUsersFromInvitees,
-        addGameRound,
-        updateGameRound,
-        deleteGameRound,
-        rsvps,
-        submitRsvp,
-        deleteRsvp,
-        photos,
-        setPhotos: setSyncedPhotos,
-        addPhoto,
-        deletePhoto,
-        viewMode,
-        setViewMode,
-        adminTab,
-        setAdminTab,
-        activeMobileTab,
-        setActiveMobileTab,
-        isMusicPlaying,
-        setIsMusicPlaying
-      }}
-    >
-      {children}
-    </WeddingContext.Provider>
-  );
+  return <WeddingContext.Provider value={value}>{children}</WeddingContext.Provider>;
 };
 
 export const useWedding = () => {

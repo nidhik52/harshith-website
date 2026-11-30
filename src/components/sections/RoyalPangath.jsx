@@ -1,9 +1,17 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { WEDDING_FEAST_MENU } from "../../data/mockData";
-import { Utensils, Maximize2, X, Sparkles } from "lucide-react";
+import { Utensils, Maximize2, X } from "lucide-react";
+import { HorizontalScroller } from "../HorizontalScroller";
 
 export const RoyalPangath = () => {
   const [selectedDish, setSelectedDish] = useState(null);
+
+  useEffect(() => {
+    if (!selectedDish) return undefined;
+    const onKey = (event) => event.key === "Escape" && setSelectedDish(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedDish]);
 
   return (
     <section id="feast" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
@@ -78,12 +86,21 @@ export const RoyalPangath = () => {
       </div>
 
       {/* Feast Dishes Grid with Watercolor Artworks */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <HorizontalScroller label="Royal Pangath dishes">
         {WEDDING_FEAST_MENU.map((dish, i) => (
           <div
             key={i}
+            role="button"
+            tabIndex={0}
+            aria-label={`View ${dish.name}`}
             onClick={() => setSelectedDish(dish)}
-            className="rounded-2xl overflow-hidden bg-slate-900/90 border border-amber-500/30 hover:border-amber-400 shadow-xl flex flex-col group transition-all cursor-pointer hover:shadow-amber-500/10"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setSelectedDish(dish);
+              }
+            }}
+            className="flex-shrink-0 w-[min(300px,80vw)] sm:w-[320px] snap-start rounded-2xl overflow-hidden bg-slate-900/90 border border-amber-500/30 hover:border-amber-400 shadow-xl flex flex-col group transition-all cursor-pointer hover:shadow-amber-500/10"
           >
             <div className="h-48 overflow-hidden relative">
               <img
@@ -131,20 +148,26 @@ export const RoyalPangath = () => {
             </div>
           </div>
         ))}
-      </div>
+      </HorizontalScroller>
 
       {/* Lightbox Modal for Full Watercolor Artwork View */}
       {selectedDish && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
+          className="veil-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedDish.name}
           onClick={() => setSelectedDish(null)}
         >
           <div 
-            className="relative max-w-4xl w-full bg-slate-900 border border-amber-400/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+            className="apparate-in relative max-w-4xl w-full bg-slate-900 border border-amber-400/40 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
             <button
+              type="button"
+              aria-label="Close"
+              autoFocus
               onClick={() => setSelectedDish(null)}
               className="absolute top-4 right-4 z-10 p-2 rounded-full bg-slate-950/80 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
             >
