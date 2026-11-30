@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Pause, Volume2 } from "lucide-react";
+import { Lock, LockOpen, Pause, Volume2 } from "lucide-react";
 
 const storyParagraphs = [
   "Kids, if you ask your grandparents, they’ll tell you the story of how Nidhi and I met begins with a classic, time-tested institution: the Indian arranged marriage setup. Specifically, a profile forwarded by a relative from my dad’s side—because as it turned out, your mom and I were already very distantly related.",
@@ -66,7 +66,9 @@ const CollapsibleStory = ({ id, eyebrow, eyebrowClass, title, titleClass, paragr
         aria-label={`${expanded ? "Read less" : "Read more"} of ${title}`}
         className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold tracking-wide transition-colors ${accentClass}`}
       >
-        <span aria-hidden="true">{expanded ? "▴" : "✦"}</span>
+        <span className="alohomora-icon" aria-hidden="true">
+          {expanded ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+        </span>
         {expanded ? "Read less" : "Read more"}
       </button>
     </div>

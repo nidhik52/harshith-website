@@ -135,3 +135,43 @@ export const revokeMember = async (db, uid) => {
   await deleteDoc(doc(db, COL.memberSecrets, uid)).catch(() => {});
   await deleteDoc(doc(db, COL.members, uid));
 };
+
+// ---------- Guest self-registration ----------
+export const INVITE_DOC = ["config", "invite"];
+
+export const generateInviteCode = () => {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I confusion
+  const bytes = new Uint32Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+};
+
+export const normalizeInviteCode = (value) => String(value || "").trim().toUpperCase().replace(/\s+/g, "");
+
+export const saveInviteSettings = (db, { enabled, code }) =>
+  setDoc(doc(db, ...INVITE_DOC), {
+    enabled: Boolean(enabled),
+    code: normalizeInviteCode(code),
+    updatedAt: serverTimestamp()
+  });
+
+/**
+ * Writes the signed-in user's own guest profile. Security Rules only allow it
+ * while self-registration is enabled and the invitation code matches.
+ */
+export const writeSelfRegisteredMember = (db, user, input) => {
+  const side = ["bride", "groom", "both"].includes(input.side) ? input.side : "both";
+  return setDoc(doc(db, COL.members, user.uid), {
+    username: normalizeUsername(input.username),
+    email: String(user.email || "").toLowerCase(),
+    name: String(input.name || "").trim().slice(0, 120),
+    role: "guest",
+    side,
+    phone: String(input.phone || "").replace(/[^0-9+]/g, "").slice(0, 20),
+    avatar: avatarFor("guest", side),
+    assignedRoom: "To be allocated",
+    selfRegistered: true,
+    inviteCode: normalizeInviteCode(input.inviteCode),
+    createdAt: serverTimestamp()
+  });
+};

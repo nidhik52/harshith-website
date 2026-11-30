@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { WeddingProvider, useWedding } from "./context/WeddingContext";
 import { LoginScreen } from "./components/LoginScreen";
 import { Navbar } from "./components/Navbar";
@@ -19,6 +19,8 @@ import { MobileBottomNav } from "./components/MobileBottomNav";
 import { MagicClickEffects } from "./components/MagicClickEffects";
 import { ElderWandCursor } from "./components/magic/ElderWandCursor";
 import { useSpellReveal } from "./components/magic/SpellEffects";
+import { GoldenSnitch } from "./components/magic/GoldenSnitch";
+import { flooWipe } from "./components/magic/spells";
 import {
   AuthProblemScreen,
   ConnectionBanner,
@@ -47,6 +49,10 @@ function WeddingPortalContent() {
   const portalReady = authStatus === "ready" && Boolean(currentUser) && !dataLoading;
   const showAdmin = viewMode === "admin" && currentUser?.role === "admin";
   useSpellReveal([portalReady, showAdmin]);
+  // Floo Network: emerald flames part as the portal appears after sign-in.
+  useEffect(() => {
+    if (portalReady) flooWipe();
+  }, [portalReady]);
 
   if (!isBackendConfigured) return <NotConfiguredScreen />;
 
@@ -82,7 +88,7 @@ function WeddingPortalContent() {
       <Navbar onOpenInviteCard={() => setIsInviteCardOpen(true)} />
 
       {/* Main Content Body */}
-      <main className="apparate-arrive flex-1 w-full pb-24 md:pb-0">
+      <main className="flex-1 w-full pb-24 md:pb-0">
         {showAdmin ? (
           /* Admin View Mode */
           <div className="pt-2">
@@ -194,6 +200,7 @@ function WeddingPortalContent() {
         </div>
       </footer>
 
+      {!showAdmin && <GoldenSnitch />}
       {viewMode !== "admin" && <MobileBottomNav />}
       <MagicClickEffects />
       <Toaster />

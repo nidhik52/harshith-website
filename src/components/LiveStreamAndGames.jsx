@@ -15,6 +15,7 @@ import {
   ExternalLink
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import { accio } from "./magic/spells";
 
 export const LiveStreamAndGames = () => {
   const { 
@@ -73,7 +74,8 @@ export const LiveStreamAndGames = () => {
     setSelectedAnswer({ ...selectedAnswer, [questionIdx]: optionIdx });
   };
 
-  const handleSubmitQuiz = () => {
+  const handleSubmitQuiz = (event) => {
+    const fromEl = event?.currentTarget;
     if (!selectedGame || !selectedGame.questions) return;
     let scoreEarned = 0;
     selectedGame.questions.forEach((q, idx) => {
@@ -84,6 +86,11 @@ export const LiveStreamAndGames = () => {
 
     if (registeredUser) {
       submitQuizScore(selectedGame.id, scoreEarned);
+      // Accio: the earned points fly into the player's team score.
+      if (scoreEarned > 0) {
+        const target = document.querySelector(`[data-team-score="${registeredUser.side === "bride" ? "bride" : "groom"}"]`);
+        accio(fromEl, target, `+${scoreEarned}`);
+      }
     }
     setQuizFinished(true);
 
@@ -153,7 +160,7 @@ export const LiveStreamAndGames = () => {
                 {/* Team Groom */}
                 <div className="p-3 sm:p-4 rounded-2xl bg-[#0F4C81]/40 border border-blue-500/50 text-center min-w-[120px]">
                   <span className="text-xs text-cyan-300 font-semibold block">Team Coastal (Groom)</span>
-                  <span className="text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamGroomScore}</span>
+                  <span data-team-score="groom" className="inline-block text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamGroomScore}</span>
                   <span className="text-[10px] text-blue-200 block">Pts</span>
                 </div>
 
@@ -162,7 +169,7 @@ export const LiveStreamAndGames = () => {
                 {/* Team Bride */}
                 <div className="p-3 sm:p-4 rounded-2xl bg-[#2E6F40]/40 border border-emerald-500/50 text-center min-w-[120px]">
                   <span className="text-xs text-emerald-300 font-semibold block">Team Forest (Bride)</span>
-                  <span className="text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamBrideScore}</span>
+                  <span data-team-score="bride" className="inline-block text-2xl sm:text-3xl font-mono font-bold text-white">{totalTeamBrideScore}</span>
                   <span className="text-[10px] text-emerald-200 block">Pts</span>
                 </div>
               </div>
@@ -343,7 +350,7 @@ export const LiveStreamAndGames = () => {
                   The Auspicious Muhurtham Live
                 </h4>
                 <p className="text-xs text-slate-300 mt-1">
-                  Sunday, 13 December 2026 • 10:15 AM IST
+                  Sunday, 13 December 2026 • 12:21 PM IST
                 </p>
                 <div className="mt-3 text-[11px] text-amber-300/80 font-mono">
                   Streaming in 4K from Shri Gopal Krishna Kalamandir, Nagoor

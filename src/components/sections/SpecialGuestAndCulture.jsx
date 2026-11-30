@@ -1,5 +1,6 @@
 import React from "react";
 import { KARNATAKA_DESTINATIONS } from "../../data/mockData";
+import { normalizeMapUrl } from "../../utils/maps";
 import { Compass, Waves, Trees } from "lucide-react";
 
 export const SpecialGuestAndCulture = () => {
@@ -131,7 +132,7 @@ export const SpecialGuestAndCulture = () => {
                 <div className="p-3 flex-1 flex flex-col justify-between">
                   <h4 className="font-bold text-xs text-white mb-1">{dest.name}</h4>
                   <p className="text-[11px] text-slate-400 leading-snug">{dest.desc}</p>
-                  <a href={dest.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-3 text-[10px] text-cyan-300 underline underline-offset-2">Open location ↗</a>
+                  <a href={normalizeMapUrl(dest.mapUrl, dest.name)} target="_blank" rel="noopener noreferrer" className="mt-3 text-[10px] text-cyan-300 underline underline-offset-2">Open location ↗</a>
                 </div>
               </div>
             ))}
@@ -157,7 +158,7 @@ export const SpecialGuestAndCulture = () => {
                 <div className="p-3 flex-1 flex flex-col justify-between">
                   <h4 className="font-bold text-xs text-white mb-1">{dest.name}</h4>
                   <p className="text-[11px] text-slate-400 leading-snug">{dest.desc}</p>
-                  <a href={dest.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-3 text-[10px] text-emerald-300 underline underline-offset-2">Open location ↗</a>
+                  <a href={normalizeMapUrl(dest.mapUrl, dest.name)} target="_blank" rel="noopener noreferrer" className="mt-3 text-[10px] text-emerald-300 underline underline-offset-2">Open location ↗</a>
                 </div>
               </div>
             ))}

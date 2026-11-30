@@ -32,19 +32,33 @@ Royal Pangath dishes and Sacred Rituals are static design content shipped with t
 
 ## Motion design (spells → interactions)
 
-One signature spell per interaction type (`src/components/magic/spells.js`, styles in `src/index.css`):
+One signature spell per interaction type (`src/components/magic/`, styles in `src/index.css`):
 
 | Interaction | Spell | Motion |
 | --- | --- | --- |
-| Admin ⇄ portal view switch, sign-in arrival | Apparition | View Transitions API: old view twists into the centre (220 ms), new view snaps out (300 ms) |
-| Section reveals on scroll | Aparecium | Heading + divider soak in through an organic ink-bleed mask; content lifts in |
-| Opening photo / dish / upload overlays | Portkey | Brief tug on the clicked card, panel zooms out of the click point |
-| Card hover (events, memories, pangath, rituals) | Wingardium Leviosa | Lift + soft shadow, slow float loop |
-| Dismissing toasts, deleting photos | Evanesco | Upward blur-dissolve, slot collapses |
-| Failed sign-in, invalid uploads | Protego | Shimmer sweeps the border with a soft bounce-back |
+| Admin ⇄ portal view switch | Apparition | View Transitions API: old view twists into the centre, new view snaps out |
+| Portal appearing after sign-in | Floo Network | Emerald flame wipe with rising embers that parts upward |
+| Opening photo / dish / upload / game overlays | Portkey | Brief tug on the clicked card, panel zooms out of the click point |
+| Dark ⇄ light mode | Lumos / Nox | Lumos button: a stag patronus gallops across the screen, then light spreads from the button (clip-path circle); Nox draws it back in |
+| Section reveals on scroll | Aparecium | Heading and divider soak in through an organic ink-bleed mask |
+| "Read more" accordions | Alohomora | The lock icon clicks a quarter turn, then the story unfurls |
+| Dismissing toasts, deleting photos | Evanesco | Upward blur-dissolve while the slot collapses |
+| Card hover | Wingardium Leviosa | Lift, soft shadow and a slow float |
+| Quiz points | Accio | The "+points" token flies along a curve into the team score, which pulses |
+| Gallery photos loading | Reparo | Rotated tiles snap into a grid until the photo arrives |
+| Failed sign-in, invalid input | Protego | Shimmer sweeps the border with a soft bounce-back |
 
-Durations stay ≤ 550 ms (micro-interactions ≤ 250 ms), mostly transform/opacity/clip-path/mask, and every spell
-downgrades to a short cross-fade under `prefers-reduced-motion`. The Elder Wand cursor is CSS-based (fine pointers only).
+Also: the Elder Wand cursor (fine pointers only), the Golden Snitch chased by a seeker on a broom every 25–45 s,
+and the enchanted brass Muhurtham clock. Everything falls back to short cross-fades (or is hidden) under
+`prefers-reduced-motion`.
+
+## Guest accounts
+
+* **Self-registration:** Admin Suite → User Master → *Guest self-registration*. Open registration, set an invitation
+  code and share the invitation link (`/?invite=CODE`). Guests choose their own username and password; their profile
+  (name, phone, side, username) is stored in Firestore `members`. Security Rules only accept registrations while
+  registration is open and the code matches.
+* **Admin-created logins** (User Master → Create User Account, or *Auto-generate* from the guest list) still work.
 
 ## Local development
 
@@ -67,7 +81,7 @@ npm run dev:emulators        # terminal 2 (VITE_USE_FIREBASE_EMULATORS=true)
 npm test             # unit + component tests (jsdom)
 npm run test:rules   # Security Rules + service integration tests on the emulators
 npm run test:e2e     # Playwright end-to-end (emulators + dev server)
-npm run loadtest     # isolated load test (emulators + vite preview), 10/25/50/100 users
+npm run loadtest     # isolated load test (emulators + vite preview) – see docs/LOAD_TESTING.md
 ```
 
 ## Deployment

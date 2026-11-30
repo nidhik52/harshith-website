@@ -119,6 +119,39 @@ const main = async () => {
       await admin.getByRole("cell", { name: GUEST.username }).waitFor();
     });
 
+    await step("admin opens guest self-registration with an invitation code", async () => {
+      await admin.locator("#invite-code").fill("E2EVIVAH");
+      await admin.locator("#invite-enabled").check();
+      await admin.getByRole("button", { name: /^save$/i }).click();
+      await admin.getByText(/guest registration is open/i).waitFor({ timeout: 20000 });
+      assert.match(await admin.getByTestId("invite-link").textContent(), /\?invite=E2EVIVAH$/);
+    });
+
+    await step("a new guest registers via the invite link; wrong codes leave no account behind", async () => {
+      const regCtx = await browser.newContext({ viewport: { width: 1200, height: 860 } });
+      const reg = await regCtx.newPage();
+      watch(reg, "register");
+      await reg.goto(`${BASE}/?invite=WRONGCODE`);
+      assert.equal(await reg.getByRole("tab", { name: /new guest/i }).getAttribute("aria-selected"), "true");
+      const fill = async (code) => {
+        await reg.locator("#reg-name").fill("Self Registered Guest");
+        await reg.locator("#reg-side").selectOption("bride");
+        await reg.locator("#reg-username").fill("self_guest");
+        await reg.locator("#reg-password").fill("selfpass1");
+        await reg.locator("#reg-confirm").fill("selfpass1");
+        await reg.locator("#reg-invite").fill(code);
+        await reg.getByRole("button", { name: /create my account/i }).click();
+      };
+      await fill("WRONGCODE");
+      await reg.getByRole("alert").filter({ hasText: /invitation code isn't valid/i }).waitFor({ timeout: 20000 });
+      // The same username works with the right code, so the failed attempt was rolled back.
+      await fill("E2EVIVAH");
+      await reg.locator("#gallery").waitFor({ timeout: 30000 });
+      await admin.getByRole("cell", { name: "self_guest" }).waitFor({ timeout: 20000 });
+      await admin.getByText("chosen by guest").first().waitFor();
+      await regCtx.close();
+    });
+
     await step("admin uploads a photo with progress; it is stored and listed", async () => {
       // Apparition: the view switch runs through the View Transitions API.
       await admin.evaluate(() => {
@@ -178,6 +211,11 @@ const main = async () => {
 
     const guestCtx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     const guest = await guestCtx.newPage();
+    await guest.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector(".floo-layer")) window.__flooSeen = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
     watch(guest, "guest");
 
     await step("guest signs in with username and sees the admin's photo (shared data)", async () => {
@@ -209,18 +247,41 @@ const main = async () => {
       await card.waitFor({ state: "detached", timeout: 20000 });
     });
 
-    await step("the countdown shows four live dials", async () => {
+    await step("the enchanted clock counts down to 12:21 PM IST with moving dials", async () => {
       const timer = guest.getByRole("timer");
       await timer.scrollIntoViewIfNeeded();
-      assert.equal(await timer.locator(".dial").count(), 4);
       await guest.bringToFront();
-      const first = await timer.locator(".dial-value").last().textContent();
+      assert.match(await timer.locator(".hc-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
+      const first = await timer.locator(".hc-digits").textContent();
+      assert.match(first, /^\d{2}:\d{2}:\d{2}:\d{2}$/);
       await guest.waitForFunction(
-        (prev) => document.querySelectorAll("[role=timer] .dial-value")[3]?.textContent !== prev,
+        (prev) => document.querySelector("[role=timer] .hc-digits")?.textContent !== prev,
         first,
         { timeout: 5000 }
       );
-      await timer.screenshot({ path: join(SHOTS, "07-countdown.png") });
+      assert.equal(await timer.locator(".hc-needle").count(), 3, "three medallion dials");
+      assert.equal(await timer.locator(".hc-runes").evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
+      await timer.screenshot({ path: join(SHOTS, "07-clock.png") });
+    });
+
+    await step("Floo Network played when the portal appeared after sign-in", async () => {
+      assert.equal(await guest.evaluate(() => window.__flooSeen === true), true);
+    });
+
+    await step("event map links are clean Google Maps links", async () => {
+      const hrefs = await guest.locator("#ceremonies a[title='Open in Google Maps']").evaluateAll((els) => els.map((e) => e.href));
+      assert.ok(hrefs.length >= 4);
+      for (const h of hrefs) {
+        assert.match(h, /^https:\/\/(maps\.app\.goo\.gl\/|www\.google\.com\/maps\/search\/\?api=1&query=)/, h);
+        assert.ok(!h.includes("g_st="), `tracking parameter left in ${h}`);
+      }
+    });
+
+    await step("the Golden Snitch flies past, chased by the seeker", async () => {
+      await guest.waitForFunction(() => getComputedStyle(document.querySelector("[data-testid=snitch]")).opacity === "1", null, { timeout: 20000 });
+      assert.equal(await guest.locator(".snitch-layer").evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+      await guest.waitForTimeout(1500);
+      await guest.screenshot({ path: join(SHOTS, "15-snitch.png") });
     });
 
     await step("admin edits a game; the guest portal updates live without a refresh", async () => {
@@ -245,6 +306,26 @@ const main = async () => {
       await admin.locator("#gallery").waitFor();
     });
 
+    await step("Accio: quiz points fly into the team score", async () => {
+      const fun = guest.locator("#fun-and-joy");
+      await guest.evaluate(() => {
+        window.__accio = false;
+        new MutationObserver(() => {
+          if (document.querySelector(".accio-token")) window.__accio = true;
+        }).observe(document.body, { childList: true });
+      });
+      const questions = fun.locator("span", { hasText: /^Q\d+:/ });
+      const n = await questions.count();
+      for (let i = 0; i < n; i += 1) {
+        await questions.nth(i).locator("xpath=..").getByRole("button").first().click();
+      }
+      // Pick the right answers where we know them (first question's answer is option 2).
+      await fun.getByRole("button", { name: "Cafe in Bangalore" }).click();
+      await fun.getByRole("button", { name: /submit answers/i }).click();
+      await guest.waitForFunction(() => window.__accio === true, null, { timeout: 5000 });
+      await guest.getByText(/points recorded/i).waitFor({ timeout: 20000 });
+    });
+
     await step("data survives a full page refresh", async () => {
       await guest.reload();
       await guest.getByRole("heading", { name: photoTitle }).waitFor({ timeout: 20000 });
@@ -256,6 +337,9 @@ const main = async () => {
       const collapsedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
       await btn.click();
       await guest.getByRole("button", { name: /read less of how i met your mother/i }).waitFor();
+      await guest.waitForTimeout(250);
+      const turned = await guest.locator("#harshith-story .alohomora-icon").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).b);
+      assert.ok(Math.abs(turned - 1) < 0.01, "Alohomora: the lock icon makes a quarter turn");
       const expandedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
       assert.ok(expandedHeight > collapsedHeight * 2, `expanded ${expandedHeight} vs ${collapsedHeight}`);
       const lines = await guest.locator("#harshith-story .line-clamp-4").count();
@@ -339,6 +423,34 @@ const main = async () => {
       await guest.mouse.move(460, 430, { steps: 6 });
       assert.equal(await guest.locator("canvas.wand-trail").count(), 1);
       assert.equal(await guest.locator("canvas.wand-trail").evaluate((el) => getComputedStyle(el).pointerEvents), "none");
+    });
+
+    await step("Lumos: patronus runs, site turns light; Nox returns to dark", async () => {
+      await guest.evaluate(() => window.scrollTo(0, 0));
+      const lumos = guest.getByRole("button", { name: /lumos: switch to light mode/i });
+      await lumos.click();
+      await guest.getByTestId("patronus").waitFor();
+      await guest.waitForTimeout(900);
+      await guest.screenshot({ path: join(SHOTS, "08-patronus.png") });
+      await guest.waitForFunction(() => document.documentElement.classList.contains("lumos"), null, { timeout: 4000 });
+      await guest.getByTestId("patronus").waitFor({ state: "detached", timeout: 4000 });
+      const bg = await guest.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const [r, g, b] = bg.match(/\d+/g).map(Number);
+      assert.ok(r > 230 && g > 225 && b > 210, `light background expected, got ${bg}`);
+      assert.equal(await guest.evaluate(() => localStorage.getItem("wedding_lumos")), "on");
+      for (const [id, name] of [["home", "09-light-hero"], ["ceremonies", "10-light-events"], ["gallery", "11-light-gallery"], ["feast", "12-light-feast"], ["explore", "13-light-explore"], ["fun-and-joy", "14-light-games"]]) {
+        await guest.locator(`#${id}`).scrollIntoViewIfNeeded();
+        await guest.waitForTimeout(700);
+        await guest.screenshot({ path: join(SHOTS, `${name}.png`) });
+      }
+      // Survives a refresh without a dark flash.
+      await guest.reload();
+      await guest.locator("#gallery").waitFor({ timeout: 20000 });
+      assert.equal(await guest.evaluate(() => document.documentElement.classList.contains("lumos")), true);
+      await guest.evaluate(() => window.scrollTo(0, 0));
+      await guest.getByRole("button", { name: /nox: switch to dark mode/i }).click();
+      await guest.waitForFunction(() => !document.documentElement.classList.contains("lumos"), null, { timeout: 4000 });
+      assert.equal(await guest.evaluate(() => localStorage.getItem("wedding_lumos")), "off");
     });
 
     await step("guest cannot write protected data even via the SDK", async () => {

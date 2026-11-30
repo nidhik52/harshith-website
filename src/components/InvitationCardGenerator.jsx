@@ -172,7 +172,7 @@ export const InvitationCardGenerator = ({ isOpen, onClose }) => {
               <div className="p-3 rounded-2xl bg-gradient-to-r from-blue-950/40 via-slate-950 to-emerald-950/40 border border-[#D4AF37]/40 mb-3">
                 <div className="text-xs font-bold text-white flex items-center justify-center gap-1.5 mb-1">
                   <Calendar className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Sunday, 13 December 2026 • Muhurtham: 10:15 AM</span>
+                  <span>Sunday, 13 December 2026 • Muhurtham: 12:21 PM</span>
                 </div>
                 <div className="text-[11px] text-slate-300 flex items-center justify-center gap-1">
                   <MapPin className="w-3 h-3 text-emerald-400" />

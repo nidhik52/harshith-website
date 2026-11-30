@@ -130,9 +130,33 @@ service cloud.firestore {
     }
 
     // ---------- Accounts ----------
+    // Guests may create their own account while self-registration is open,
+    // using the invitation code the admins share (stored in config/invite,
+    // which only admins can read).
+    function validSelfRegistration(uid) {
+      let d = request.resource.data;
+      let invite = get(/databases/$(database)/documents/config/invite).data;
+      return signedIn()
+        && request.auth.uid == uid
+        && invite.enabled == true
+        && d.inviteCode == invite.code
+        && d.keys().hasOnly(['username', 'email', 'name', 'role', 'side', 'phone', 'avatar', 'assignedRoom', 'selfRegistered', 'inviteCode', 'createdAt'])
+        && d.role == 'guest'
+        && d.selfRegistered == true
+        && d.email == request.auth.token.email
+        && str(d.name, 120) && d.name.size() > 0
+        && str(d.username, 40)
+        && d.side in ['bride', 'groom', 'both']
+        && optStr(d, 'phone', 20);
+    }
+
     match /members/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      allow create, update: if isAdmin()
+      allow create: if validSelfRegistration(uid)
+        || (isAdmin()
+            && request.resource.data.role in ['admin', 'guest']
+            && str(request.resource.data.name, 120));
+      allow update: if isAdmin()
         && request.resource.data.role in ['admin', 'guest']
         && str(request.resource.data.name, 120);
       allow delete: if isAdmin() && uid != request.auth.uid;
@@ -155,6 +179,11 @@ service cloud.firestore {
     match /rsvps/{id} {
       allow read, create: if isAdmin();
       allow update, delete: if false;
+    }
+
+    // Portal settings such as the self-registration invitation code.
+    match /config/{docId} {
+      allow read, write: if isAdmin();
     }
 
     match /migrations/{id} {

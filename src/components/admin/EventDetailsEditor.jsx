@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useWedding } from "../../context/WeddingContext";
+import { normalizeMapUrl } from "../../utils/maps";
 import { Calendar, Clock, MapPin, Edit2, Check, Sparkles, Shirt } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -16,7 +17,7 @@ export const EventDetailsEditor = () => {
   const handleSave = (e) => {
     e.preventDefault();
     if (!editingId) return;
-    updateEvent(editingId, editForm);
+    updateEvent(editingId, { ...editForm, mapUrl: normalizeMapUrl(editForm.mapUrl, editForm.venue) });
     setEditingId(null);
 
     confetti({
@@ -99,6 +100,17 @@ export const EventDetailsEditor = () => {
                       type="text"
                       value={editForm.venue}
                       onChange={(e) => setEditForm({ ...editForm, venue: e.target.value })}
+                      className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-medium mb-1">Google Maps link (paste from Maps → Share)</label>
+                    <input
+                      type="url"
+                      value={editForm.mapUrl || ""}
+                      onChange={(e) => setEditForm({ ...editForm, mapUrl: e.target.value })}
+                      placeholder="https://maps.app.goo.gl/…"
                       className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
                     />
                   </div>

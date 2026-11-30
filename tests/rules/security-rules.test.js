@@ -234,6 +234,64 @@ describe("administrators", () => {
   });
 });
 
+describe("guest self-registration", () => {
+  const newbie = () => env.authenticatedContext("newbie", { email: "newbie@guests.example" });
+  const profile = {
+    username: "newbie",
+    email: "newbie@guests.example",
+    name: "New Guest",
+    role: "guest",
+    side: "groom",
+    phone: "9999999999",
+    avatar: "🌊",
+    assignedRoom: "To be allocated",
+    selfRegistered: true,
+    inviteCode: "VIVAH26"
+  };
+  const openRegistration = (enabled = true) =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "config/invite"), { enabled, code: "VIVAH26" }));
+
+  it("is impossible until an admin opens registration", async () => {
+    await assertFails(setDoc(doc(newbie().firestore(), "members/newbie"), profile));
+  });
+
+  it("works with the right invitation code and grants guest access", async () => {
+    await openRegistration();
+    const db = newbie().firestore();
+    await assertSucceeds(setDoc(doc(db, "members/newbie"), profile));
+    await assertSucceeds(getDocs(collection(db, "events")));
+    await assertFails(getDocs(collection(db, "invitees")));
+  });
+
+  it("rejects wrong codes, closed registration, admin roles and other people's ids", async () => {
+    await openRegistration();
+    const db = newbie().firestore();
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, inviteCode: "WRONG1" }));
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, role: "admin" }));
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, email: "someone@else.com" }));
+    await assertFails(setDoc(doc(db, "members/newbie"), { ...profile, extra: "field" }));
+    await assertFails(setDoc(doc(db, "members/someone-else"), profile));
+    await openRegistration(false);
+    await assertFails(setDoc(doc(db, "members/newbie"), profile));
+  });
+
+  it("keeps the invitation code private and admin-managed", async () => {
+    await openRegistration();
+    await assertFails(getDoc(doc(guest().firestore(), "config/invite")));
+    await assertFails(getDoc(doc(newbie().firestore(), "config/invite")));
+    await assertFails(setDoc(doc(guest().firestore(), "config/invite"), { enabled: true, code: "MINE" }));
+    await assertSucceeds(setDoc(doc(memberAdmin().firestore(), "config/invite"), { enabled: true, code: "NEW123" }));
+    await assertSucceeds(getDoc(doc(memberAdmin().firestore(), "config/invite")));
+  });
+
+  it("does not let a registered guest edit their own role later", async () => {
+    await openRegistration();
+    const db = newbie().firestore();
+    await setDoc(doc(db, "members/newbie"), profile);
+    await assertFails(updateDoc(doc(db, "members/newbie"), { role: "admin" }));
+  });
+});
+
 describe("guest-to-guest isolation", () => {
   it("one guest cannot read another guest's profile", async () => {
     const result = await getDoc(doc(otherGuest().firestore(), "members/guest2"));

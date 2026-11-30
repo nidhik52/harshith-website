@@ -1,5 +1,6 @@
 import React from "react";
 import { HorizontalScroller } from "./HorizontalScroller";
+import { normalizeMapUrl } from "../utils/maps";
 import { useWedding } from "../context/WeddingContext";
 import { 
   Clock, 
@@ -96,7 +97,7 @@ export const SideScrollEvents = () => {
                   </div>
 
                   <a
-                    href={event.mapUrl || weddingDetails.mapUrl}
+                    href={normalizeMapUrl(event.mapUrl, event.venue) || normalizeMapUrl(weddingDetails.mapUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="p-1.5 rounded-lg bg-blue-950 hover:bg-blue-900 text-cyan-300 border border-blue-700/50 transition-colors flex items-center gap-1 text-[10px] font-semibold flex-shrink-0"

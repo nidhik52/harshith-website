@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useWedding } from "../context/WeddingContext";
 import { apparate } from "./magic/spells";
+import { LumosButton } from "./magic/Lumos";
 import { 
   Calendar, 
   Utensils, 
@@ -146,6 +147,7 @@ export const Navbar = ({ onOpenInviteCard }) => {
                 <span>{viewMode === "admin" ? "View Portal" : "Admin Suite"}</span>
               </button>
             )}
+            <LumosButton />
             <button
               onClick={onOpenInviteCard}
               className="hidden sm:flex py-2 px-3 sm:px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-[#D4AF37]/40 text-amber-300 text-xs font-semibold items-center gap-1.5 transition-all cursor-pointer shadow-sm hover:border-[#D4AF37]"
