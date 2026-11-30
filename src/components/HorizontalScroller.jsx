@@ -130,7 +130,7 @@ export const HorizontalScroller = ({ label, children, className = "", trackClass
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onLostPointerCapture={endDrag}
-        className={`hscroll-track flex gap-5 overflow-x-auto overscroll-x-contain snap-x snap-proximity pt-2 pb-5 custom-scrollbar focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 rounded-2xl ${trackClassName}`}
+        className={`hscroll-track flex gap-5 overflow-x-auto overscroll-x-contain snap-x snap-proximity pt-4 pb-6 px-1 custom-scrollbar focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 rounded-2xl ${trackClassName}`}
       >
         {children}
       </div>

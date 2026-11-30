@@ -16,7 +16,7 @@ export const SideScrollEvents = () => {
         {events.map((event, index) => (
           <div
             key={event.id}
-            className="flex-shrink-0 w-[min(320px,82vw)] sm:w-[360px] snap-start rounded-3xl bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950 border-2 border-[#D4AF37]/40 hover:border-[#D4AF37] shadow-xl overflow-hidden flex flex-col group transition-all duration-300 relative"
+            className="leviosa flex-shrink-0 w-[min(320px,82vw)] sm:w-[360px] snap-start rounded-3xl bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950 border-2 border-[#D4AF37]/40 hover:border-[#D4AF37] shadow-xl overflow-hidden flex flex-col group transition-all duration-300 relative"
           >
             {/* Top decorative Konkani pattern ribbon */}
             <div className="h-1.5 bg-gradient-to-r from-[#0F4C81] via-[#D4AF37] to-[#2E6F40]" />

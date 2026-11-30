@@ -18,7 +18,7 @@ import { InvitationCardGenerator } from "./components/InvitationCardGenerator";
 import { MobileBottomNav } from "./components/MobileBottomNav";
 import { MagicClickEffects } from "./components/MagicClickEffects";
 import { ElderWandCursor } from "./components/magic/ElderWandCursor";
-import { SpellTransition, useSpellReveal } from "./components/magic/SpellEffects";
+import { useSpellReveal } from "./components/magic/SpellEffects";
 import {
   AuthProblemScreen,
   ConnectionBanner,
@@ -77,13 +77,12 @@ function WeddingPortalContent() {
     <div className="min-h-screen bg-[#050e18] text-slate-100 flex flex-col transition-colors duration-500 selection:bg-[#D4AF37] selection:text-slate-950">
       
       <ConnectionBanner />
-      <SpellTransition spellKey={showAdmin ? "admin" : "guest"} />
 
       {/* Top Header Navbar with Equal Spacing for the 8 Selection Icons */}
       <Navbar onOpenInviteCard={() => setIsInviteCardOpen(true)} />
 
       {/* Main Content Body */}
-      <main className="flex-1 w-full pb-24 md:pb-0">
+      <main className="apparate-arrive flex-1 w-full pb-24 md:pb-0">
         {showAdmin ? (
           /* Admin View Mode */
           <div className="pt-2">

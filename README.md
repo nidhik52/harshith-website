@@ -30,6 +30,22 @@ Royal Pangath, Sacred Rituals, games, live stream and an admin suite) backed by 
 
 Royal Pangath dishes and Sacred Rituals are static design content shipped with the site (`src/data/mockData.js`, images in `public/`); they are not admin-editable.
 
+## Motion design (spells → interactions)
+
+One signature spell per interaction type (`src/components/magic/spells.js`, styles in `src/index.css`):
+
+| Interaction | Spell | Motion |
+| --- | --- | --- |
+| Admin ⇄ portal view switch, sign-in arrival | Apparition | View Transitions API: old view twists into the centre (220 ms), new view snaps out (300 ms) |
+| Section reveals on scroll | Aparecium | Heading + divider soak in through an organic ink-bleed mask; content lifts in |
+| Opening photo / dish / upload overlays | Portkey | Brief tug on the clicked card, panel zooms out of the click point |
+| Card hover (events, memories, pangath, rituals) | Wingardium Leviosa | Lift + soft shadow, slow float loop |
+| Dismissing toasts, deleting photos | Evanesco | Upward blur-dissolve, slot collapses |
+| Failed sign-in, invalid uploads | Protego | Shimmer sweeps the border with a soft bounce-back |
+
+Durations stay ≤ 550 ms (micro-interactions ≤ 250 ms), mostly transform/opacity/clip-path/mask, and every spell
+downgrades to a short cross-fade under `prefers-reduced-motion`. The Elder Wand cursor is CSS-based (fine pointers only).
+
 ## Local development
 
 ```bash

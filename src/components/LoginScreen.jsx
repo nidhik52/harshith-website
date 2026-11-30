@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { castProtego } from "./magic/spells";
 import { useWedding } from "../context/WeddingContext";
 import { 
   KeyRound, 
@@ -20,11 +21,13 @@ export const LoginScreen = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const cardRef = useRef(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
       setError("Please enter both username and password.");
+      castProtego(cardRef.current);
       return;
     }
 
@@ -43,6 +46,7 @@ export const LoginScreen = () => {
       });
     } else {
       setError(result.message);
+      castProtego(cardRef.current);
     }
   };
 
@@ -87,7 +91,7 @@ export const LoginScreen = () => {
         </div>
 
         {/* Login Card Container */}
-        <div className="bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-[#0b1726]/95 backdrop-blur-xl rounded-3xl border border-amber-500/30 shadow-2xl p-6 sm:p-8 relative overflow-hidden">
+        <div ref={cardRef} className="bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-[#0b1726]/95 backdrop-blur-xl rounded-3xl border border-amber-500/30 shadow-2xl p-6 sm:p-8 relative overflow-hidden">
           
           {/* Top Gold & Blue Stripe */}
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#0F4C81] via-[#D4AF37] to-[#2E6F40]" />

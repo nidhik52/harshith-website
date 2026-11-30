@@ -15,6 +15,7 @@ import {
   AlertTriangle
 } from "lucide-react";
 import { HorizontalScroller } from "./HorizontalScroller";
+import { castProtego, evanesco, portkeyTug, usePortkey } from "./magic/spells";
 import {
   PHOTO_CATEGORIES,
   MAX_UPLOAD_BYTES,
@@ -109,8 +110,9 @@ const DownloadButton = ({ photo, className = "" }) => {
 };
 
 // ---------------- Add photos (admin) ----------------
-const AddPhotosModal = ({ onClose }) => {
+const AddPhotosModal = ({ onClose, origin }) => {
   const { uploadPhoto, addPhoto, notify } = useWedding();
+  const panelRef = usePortkey(origin);
   const [mode, setMode] = useState("upload");
   const [category, setCategory] = useState("Pre Wedding");
   const [caption, setCaption] = useState("");
@@ -128,6 +130,7 @@ const AddPhotosModal = ({ onClose }) => {
       ...q,
       ...files.map((file) => {
         const error = validateImageFile(file);
+        if (error) requestAnimationFrame(() => castProtego(panelRef.current));
         return { key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, file, status: error ? "invalid" : "ready", progress: 0, error };
       })
     ]);
@@ -172,6 +175,7 @@ const AddPhotosModal = ({ onClose }) => {
       onClose();
     } catch (error) {
       setLinkError(error.message);
+      castProtego(panelRef.current);
     } finally {
       setBusy(false);
     }
@@ -182,7 +186,7 @@ const AddPhotosModal = ({ onClose }) => {
 
   return (
     <div className="veil-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Add photos to gallery">
-      <div className="apparate-in w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-[#D4AF37]/40 rounded-3xl p-6 shadow-2xl space-y-4 custom-scrollbar">
+      <div ref={panelRef} className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-[#D4AF37]/40 rounded-3xl p-6 shadow-2xl space-y-4 custom-scrollbar">
         <div className="flex items-center justify-between">
           <h3 className="font-playfair text-xl font-bold text-white">Add to Visual Memories</h3>
           <button type="button" aria-label="Close" onClick={onClose} disabled={busy} className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white disabled:opacity-50">
@@ -309,7 +313,10 @@ export const PhotoGallery = () => {
   const isAdmin = currentUser?.role === "admin";
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [activePhoto, setActivePhoto] = useState(null);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [lightboxOrigin, setLightboxOrigin] = useState(null);
+  const [addModalOrigin, setAddModalOrigin] = useState(null);
+  const isAddModalOpen = Boolean(addModalOrigin);
+  const lightboxRef = usePortkey(lightboxOrigin);
   const [deletingId, setDeletingId] = useState(null);
 
   const filteredPhotos = selectedCategory === "all" ? photos : photos.filter((p) => p.category === selectedCategory);
@@ -327,10 +334,13 @@ export const PhotoGallery = () => {
     if (activePhoto && !photos.some((p) => p.id === activePhoto.id)) setActivePhoto(null);
   }, [photos, activePhoto]);
 
-  const handleDelete = async (photo) => {
+  const handleDelete = async (photo, cardEl) => {
     if (!window.confirm(`Remove "${photo.title}" from the gallery for everyone?`)) return;
     setDeletingId(photo.id);
-    await deletePhoto(photo);
+    const vanish = await evanesco(cardEl);
+    const ok = await deletePhoto(photo);
+    // If the delete failed, bring the card back.
+    if (!ok && cardEl?.isConnected) vanish?.cancel?.();
     setDeletingId(null);
   };
 
@@ -345,7 +355,7 @@ export const PhotoGallery = () => {
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={(e) => portkeyTug(e, setAddModalOrigin)}
             className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs shadow flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
@@ -383,12 +393,21 @@ export const PhotoGallery = () => {
             <div
               key={photo.id}
               data-testid="gallery-card"
-              className="flex-shrink-0 w-[min(300px,80vw)] sm:w-[340px] snap-start group relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-[#D4AF37]/50 shadow-xl transition-all duration-300 flex flex-col"
+              className="leviosa flex-shrink-0 w-[min(300px,80vw)] sm:w-[340px] snap-start group relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-[#D4AF37]/50 shadow-xl transition-all duration-300 flex flex-col"
             >
               <button
                 type="button"
                 className="relative aspect-4/3 overflow-hidden text-left"
-                onClick={() => (photo.source === "drive-folder" ? window.open(photo.url, "_blank", "noopener") : setActivePhoto(photo))}
+                onClick={(e) => {
+                  if (photo.source === "drive-folder") {
+                    window.open(photo.url, "_blank", "noopener");
+                    return;
+                  }
+                  portkeyTug(e, (origin) => {
+                    setLightboxOrigin(origin);
+                    setActivePhoto(photo);
+                  });
+                }}
                 aria-label={`Open ${photo.title}`}
               >
                 <GalleryImage
@@ -415,7 +434,7 @@ export const PhotoGallery = () => {
                   {isAdmin && (
                     <button
                       type="button"
-                      onClick={() => handleDelete(photo)}
+                      onClick={(e) => handleDelete(photo, e.currentTarget.closest("[data-testid='gallery-card']"))}
                       disabled={deletingId === photo.id}
                       className="text-slate-500 hover:text-red-400 text-xs flex items-center gap-1 transition-colors disabled:opacity-50"
                     >
@@ -432,7 +451,7 @@ export const PhotoGallery = () => {
 
       {activePhoto && (
         <div className="veil-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-lg" role="dialog" aria-modal="true" aria-label={activePhoto.title} onClick={closeLightbox}>
-          <div className="apparate-in relative max-w-4xl w-full bg-slate-900 rounded-3xl overflow-hidden border border-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div ref={lightboxRef} className="relative max-w-4xl w-full bg-slate-900 rounded-3xl overflow-hidden border border-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <button type="button" autoFocus aria-label="Close" onClick={closeLightbox} className="absolute top-4 right-4 z-10 p-2 rounded-full bg-slate-950/80 text-white hover:bg-slate-800">
               <X className="w-5 h-5" />
             </button>
@@ -449,7 +468,7 @@ export const PhotoGallery = () => {
         </div>
       )}
 
-      {isAddModalOpen && <AddPhotosModal onClose={() => setIsAddModalOpen(false)} />}
+      {isAddModalOpen && <AddPhotosModal origin={addModalOrigin} onClose={() => setAddModalOrigin(null)} />}
     </section>
   );
 };

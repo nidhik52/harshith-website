@@ -17,7 +17,7 @@ export const SacredRituals = () => {
         {KONKANI_TRADITIONS.map((trad, i) => (
           <div
             key={i}
-            className="flex-shrink-0 w-[min(260px,75vw)] sm:w-[280px] snap-start p-5 rounded-2xl bg-gradient-to-b from-slate-900/95 to-slate-950 border border-[#D4AF37]/30 hover:border-[#D4AF37] shadow-lg flex flex-col justify-between group transition-all"
+            className="leviosa flex-shrink-0 w-[min(260px,75vw)] sm:w-[280px] snap-start p-5 rounded-2xl bg-gradient-to-b from-slate-900/95 to-slate-950 border border-[#D4AF37]/30 hover:border-[#D4AF37] shadow-lg flex flex-col justify-between group transition-all"
           >
             <div>
               <div className="text-3xl mb-2 group-hover:scale-110 transition-transform">{trad.icon}</div>

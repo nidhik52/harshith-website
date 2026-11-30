@@ -92,6 +92,13 @@ const main = async () => {
       await admin.getByRole("alert").filter({ hasText: /invalid username or password/i }).waitFor();
     });
 
+    await step("Protego: a failed sign-in ripples the login card's border", async () => {
+      const card = admin.locator("form[aria-label='Wedding portal sign in']").locator("xpath=..");
+      assert.match(await card.getAttribute("class"), /\bprotego\b/);
+      const sweep = await card.evaluate((el) => getComputedStyle(el, "::after").animationName);
+      assert.equal(sweep, "protego-sweep");
+    });
+
     await step("verified bootstrap admin signs in and lands on the admin suite", async () => {
       await signIn(admin, ADMIN.email, ADMIN.password);
       await admin.getByRole("heading", { name: /admin command suite/i }).waitFor({ timeout: 20000 });
@@ -112,7 +119,21 @@ const main = async () => {
     });
 
     await step("admin uploads a photo with progress; it is stored and listed", async () => {
+      // Apparition: the view switch runs through the View Transitions API.
+      await admin.evaluate(() => {
+        window.__seen = new Set();
+        new MutationObserver(() => document.documentElement.classList.forEach((c) => window.__seen.add(c))).observe(
+          document.documentElement,
+          { attributes: true, attributeFilter: ["class"] }
+        );
+      });
       await admin.getByRole("button", { name: /view portal/i }).click();
+      await admin.locator("#gallery").waitFor();
+      await admin.waitForTimeout(600);
+      const seen = await admin.evaluate(() => [...window.__seen]);
+      const hasVT = await admin.evaluate(() => typeof document.startViewTransition === "function");
+      if (hasVT) assert.ok(seen.includes("vt-apparate"), `apparition class not applied (saw ${seen.join(",")})`);
+      await admin.waitForFunction(() => !document.documentElement.classList.contains("vt-apparate"), null, { timeout: 4000 });
       await admin.locator("#gallery").scrollIntoViewIfNeeded();
       await admin.getByRole("button", { name: /add photos/i }).click();
       await admin.getByLabel(/^title/i).fill(photoTitle);
@@ -212,6 +233,45 @@ const main = async () => {
       assert.equal(await guest.locator("#explore [role=region]").count(), 0, "Explore must not be converted to a rail");
     });
 
+    await step("Aparecium, Leviosa and Portkey run on the guest page", async () => {
+      const heading = guest.locator("#feast h2");
+      await heading.scrollIntoViewIfNeeded();
+      await guest.waitForTimeout(150);
+      assert.equal(await heading.evaluate((el) => getComputedStyle(el).animationName), "aparecium");
+      assert.match(await heading.evaluate((el) => getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage), /radial-gradient/);
+      // Freeze a fresh ink reveal half-way for a visual record.
+      const traditions = guest.locator("#traditions h2");
+      await traditions.scrollIntoViewIfNeeded();
+      await traditions.evaluate((el) => {
+        el.style.animation = "none";
+        el.style.setProperty("--ink", "38%");
+      });
+      await traditions.screenshot({ path: join(SHOTS, "06-aparecium-midway.png") });
+      await traditions.evaluate((el) => {
+        el.style.removeProperty("animation");
+        el.style.removeProperty("--ink");
+      });
+      const card = guest.getByTestId("gallery-card").first();
+      await card.scrollIntoViewIfNeeded();
+      await card.hover();
+      await guest.waitForTimeout(300);
+      const lifted = await card.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+      assert.ok(lifted <= -5, `card should float up on hover (translateY ${lifted})`);
+      // The hovered card floats gently (Leviosa), so skip Playwright's "stable" wait.
+      await card.locator("button").first().click({ force: true });
+      const panel = guest.getByRole("dialog").locator("> div");
+      await panel.waitFor();
+      assert.match(await panel.getAttribute("class"), /portkey-in/);
+      const origin = await panel.evaluate((el) => el.style.transformOrigin);
+      assert.match(origin, /px .*px/, "panel zooms out of the clicked card");
+      await guest.waitForTimeout(450);
+      const box = await panel.boundingBox();
+      const vp = guest.viewportSize();
+      assert.ok(box.y >= 0 && box.y + Math.min(box.height, vp.height) <= vp.height + 1, `lightbox must sit inside the viewport (y=${box.y})`);
+      await guest.screenshot({ path: join(SHOTS, "05-portkey-lightbox.png") });
+      await guest.keyboard.press("Escape");
+    });
+
     await step("Elder Wand cursor active on desktop; click targets unaffected", async () => {
       assert.equal(await guest.evaluate(() => document.documentElement.classList.contains("wand-cursor")), true);
       const cursor = await guest.evaluate(() => getComputedStyle(document.body).cursor);
@@ -255,12 +315,17 @@ const main = async () => {
       const card = admin.getByTestId("gallery-card").filter({ hasText: photoTitle });
       await card.getByRole("button", { name: /remove/i }).click();
       await admin.getByText(/photo removed/i).waitFor({ timeout: 20000 });
+      // Evanesco: dismissing the toast dissolves it before removal.
+      const toast = admin.locator(".toast-slot").filter({ hasText: /photo removed/i });
+      await toast.getByRole("button", { name: "Dismiss" }).click();
+      assert.match(await toast.getAttribute("class"), /is-leaving/);
+      await toast.waitFor({ state: "detached", timeout: 2000 });
       await guest.getByRole("heading", { name: photoTitle }).waitFor({ state: "detached", timeout: 20000 });
       const gone = await fetch(downloadHref);
       assert.ok([403, 404].includes(gone.status), `deleted file must no longer be served (got ${gone.status})`);
     });
 
-    const mobileCtx = await browser.newContext({ ...devices["Pixel 7"] });
+    const mobileCtx = await browser.newContext({ ...devices["Pixel 7"], reducedMotion: "reduce" });
     const mobile = await mobileCtx.newPage();
     watch(mobile, "mobile");
 
@@ -268,6 +333,12 @@ const main = async () => {
       await signIn(mobile, GUEST.username, GUEST.password);
       await mobile.locator("#gallery").waitFor({ timeout: 20000 });
       assert.equal(await mobile.evaluate(() => document.documentElement.classList.contains("wand-cursor")), false);
+      // Reduced motion: spells downgrade to plain cross-fades.
+      assert.equal(await mobile.evaluate(() => document.documentElement.classList.contains("reveal-reduced")), true);
+      const h2 = mobile.locator("#gallery h2");
+      await h2.scrollIntoViewIfNeeded();
+      assert.equal(await h2.evaluate((el) => getComputedStyle(el).animationName), "none");
+      assert.equal(await h2.evaluate((el) => getComputedStyle(el).maskImage), "none");
       const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `mobile page overflows by ${overflow}px`);
       const nav = mobile.getByRole("navigation", { name: /mobile section navigation/i });

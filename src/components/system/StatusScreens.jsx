@@ -6,7 +6,7 @@ const Shell = ({ children }) => (
   <div className="min-h-screen bg-[#050e18] flex items-center justify-center p-4 relative overflow-hidden">
     <div className="absolute top-0 left-0 w-[420px] h-[420px] bg-[#0F4C81]/25 rounded-full blur-[120px] pointer-events-none" />
     <div className="absolute bottom-0 right-0 w-[420px] h-[420px] bg-[#2E6F40]/25 rounded-full blur-[120px] pointer-events-none" />
-    <div className="relative z-10 w-full max-w-md rounded-3xl border border-amber-500/30 bg-slate-900/90 p-7 text-center shadow-2xl spell-reveal is-revealed">
+    <div className="apparate-arrive relative z-10 w-full max-w-md rounded-3xl border border-amber-500/30 bg-slate-900/90 p-7 text-center shadow-2xl">
       <img src="/wedding-logo.png" alt="" className="w-16 h-16 mx-auto rounded-full border-2 border-[#D4AF37] object-cover mb-4" />
       {children}
     </div>
@@ -97,14 +97,14 @@ const ICONS = { success: CheckCircle2, error: AlertTriangle, info: Info };
 export const Toaster = () => {
   const { notifications, dismissNotification } = useWedding();
   return (
-    <div className="fixed z-[120] bottom-24 md:bottom-6 right-4 left-4 sm:left-auto sm:w-96 flex flex-col gap-2 pointer-events-none" aria-live="polite">
+    <div className="fixed z-[120] bottom-24 md:bottom-6 right-4 left-4 sm:left-auto sm:w-96 flex flex-col pointer-events-none" aria-live="polite">
       {notifications.map((n) => {
         const Icon = ICONS[n.type] || Info;
         return (
+          <div key={n.id} className={`toast-slot ${n.leaving ? "is-leaving" : ""}`}>
           <div
-            key={n.id}
             role={n.type === "error" ? "alert" : "status"}
-            className={`toast-in pointer-events-auto flex items-start gap-2 rounded-2xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-xl ${
+            className={`toast-in mt-2 pointer-events-auto flex items-start gap-2 rounded-2xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-xl ${
               n.type === "error"
                 ? "bg-red-950/90 border-red-700/60 text-red-100"
                 : n.type === "success"
@@ -117,6 +117,7 @@ export const Toaster = () => {
             <button type="button" aria-label="Dismiss" onClick={() => dismissNotification(n.id)} className="opacity-70 hover:opacity-100">
               <X className="w-3.5 h-3.5" />
             </button>
+          </div>
           </div>
         );
       })}

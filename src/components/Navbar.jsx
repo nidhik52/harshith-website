@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useWedding } from "../context/WeddingContext";
+import { apparate } from "./magic/spells";
 import { 
   Calendar, 
   Utensils, 
@@ -76,7 +77,7 @@ export const Navbar = ({ onOpenInviteCard }) => {
     
     // If currently in Admin Suite mode, switch to portal view so section is mounted
     if (viewMode === "admin") {
-      setViewMode("guest");
+      apparate(() => setViewMode("guest"));
       setTimeout(() => {
         const target = document.querySelector(item.href);
         if (target) {
@@ -134,8 +135,10 @@ export const Navbar = ({ onOpenInviteCard }) => {
               <button
                 type="button"
                 onClick={() => {
-                  setViewMode(viewMode === "admin" ? "guest" : "admin");
-                  window.scrollTo({ top: 0 });
+                  apparate(() => {
+                    setViewMode(viewMode === "admin" ? "guest" : "admin");
+                    window.scrollTo({ top: 0 });
+                  });
                 }}
                 className="py-2 px-3 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] border border-[#D4AF37]/60 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
               >

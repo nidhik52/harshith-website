@@ -1,44 +1,21 @@
-import React, { useEffect, useState } from "react";
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+import { useEffect } from "react";
+import { prefersReducedMotion } from "./spells";
 
 /**
- * A brief "Lumos" veil – a golden radial glow with a ring of sparks –
- * played whenever `spellKey` changes (sign-in, admin ⇄ guest view).
- * Purely decorative: pointer-events none, removed after the animation.
- */
-export const SpellTransition = ({ spellKey }) => {
-  const [active, setActive] = useState(null);
-
-  useEffect(() => {
-    if (prefersReducedMotion()) return;
-    // Play on mount too (e.g. right after sign-in), then on every change.
-    setActive(`${spellKey}-${Date.now()}`);
-  }, [spellKey]);
-
-  if (!active) return null;
-  return (
-    <div key={active} className="spell-veil" aria-hidden="true" onAnimationEnd={(e) => e.target === e.currentTarget && setActive(null)}>
-      <div className="spell-veil-ring" />
-      {Array.from({ length: 10 }).map((_, i) => (
-        <span key={i} className="spell-spark" style={{ "--a": `${i * 36}deg`, "--d": `${(i % 3) * 60}ms` }} />
-      ))}
-    </div>
-  );
-};
-
-/**
- * Reveals sections with a soft "unveiling" (fade, lift, de-blur) as they enter
- * the viewport. Content is only hidden once JS has opted in, so nothing is
- * lost if this fails; reduced-motion users see content immediately.
+ * Aparecium – sections fade up as they enter the viewport while their heading
+ * and gold divider soak in like ink on parchment (organic radial mask, CSS).
+ * Content is only hidden once JS has opted in, so nothing is lost if this
+ * fails; reduced-motion users get a short opacity cross-fade instead.
  */
 export const useSpellReveal = (deps = []) => {
   useEffect(() => {
-    if (typeof window === "undefined" || prefersReducedMotion() || !("IntersectionObserver" in window)) return undefined;
+    if (typeof window === "undefined" || !("IntersectionObserver" in window)) return undefined;
     const root = document.documentElement;
     root.classList.add("reveal-ready");
-    const targets = Array.from(document.querySelectorAll("main section, main [data-reveal]"));
+    root.classList.toggle("reveal-reduced", prefersReducedMotion());
+    const targets = Array.from(document.querySelectorAll("main section, main [data-reveal]")).filter(
+      (el) => !el.classList.contains("is-revealed")
+    );
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {

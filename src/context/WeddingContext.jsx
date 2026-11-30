@@ -135,8 +135,10 @@ export const WeddingProvider = ({ children }) => {
   const isAdmin = currentUser?.role === "admin";
 
   // ---------- Notifications ----------
+  // Evanesco: mark as leaving so the toast can dissolve before it's removed.
   const dismissNotification = useCallback((id) => {
-    setNotifications((list) => list.filter((n) => n.id !== id));
+    setNotifications((list) => list.map((n) => (n.id === id ? { ...n, leaving: true } : n)));
+    setTimeout(() => setNotifications((list) => list.filter((n) => n.id !== id)), 360);
   }, []);
 
   const notify = useCallback(
@@ -366,7 +368,13 @@ export const WeddingProvider = ({ children }) => {
   const deletePhoto = (idOrPhoto) => {
     const photo = typeof idOrPhoto === "string" ? photos.find((p) => p.id === idOrPhoto) : idOrPhoto;
     if (!photo) return Promise.resolve();
-    return guard(() => deletePhotoRecord(fb, photo), { success: "Photo removed." });
+    return guard(
+      async () => {
+        await deletePhotoRecord(fb, photo);
+        return true;
+      },
+      { success: "Photo removed." }
+    );
   };
 
   // ---------- Games ----------
