@@ -25,6 +25,9 @@ export const FIREBASE_CONFIG = {
 
 export const USE_EMULATORS = env.VITE_USE_FIREBASE_EMULATORS === "true";
 
+// Firestore database ID. Projects can use the "(default)" database or a named one.
+export const FIRESTORE_DATABASE_ID = env.VITE_FIRESTORE_DATABASE_ID || "(default)";
+
 // Guests sign in with a short username; it is mapped to a synthetic e-mail
 // address so it can be stored as a Firebase Authentication e-mail/password user.
 export const GUEST_EMAIL_DOMAIN =
@@ -39,15 +42,19 @@ const createFirestore = (app) => {
   try {
     // Offline cache keeps the site readable during short network drops.
     const canPersist = typeof window !== "undefined" && "indexedDB" in window && !USE_EMULATORS;
-    return initializeFirestore(app, {
-      localCache: canPersist
-        ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })
-        : memoryLocalCache(),
-      ignoreUndefinedProperties: true
-    });
+    return initializeFirestore(
+      app,
+      {
+        localCache: canPersist
+          ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+          : memoryLocalCache(),
+        ignoreUndefinedProperties: true
+      },
+      FIRESTORE_DATABASE_ID
+    );
   } catch {
     // Already initialised (e.g. hot reload) – reuse the existing instance.
-    return getFirestore(app);
+    return getFirestore(app, FIRESTORE_DATABASE_ID);
   }
 };
 

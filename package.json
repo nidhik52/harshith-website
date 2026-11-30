@@ -12,7 +12,7 @@
     "test": "vitest run",
     "rules:build": "node scripts/build-rules.mjs",
     "emulators": "node scripts/build-rules.mjs && firebase emulators:start --only auth,firestore,storage --project demo-harshith-nidhi",
-    "test:rules": "ADMIN_EMAILS=bootstrap-admin@example.com node scripts/build-rules.mjs && node scripts/with-emulators.mjs --project demo-wedding-rules -- \"vitest run -c vitest.rules.config.js\"",
+    "test:rules": "ADMIN_EMAILS=bootstrap-admin@example.com FIRESTORE_DATABASE_ID=\"(default)\" node scripts/build-rules.mjs && node scripts/with-emulators.mjs --project demo-wedding-rules -- \"vitest run -c vitest.rules.config.js\"",
     "test:e2e": "node scripts/run-e2e.mjs",
     "loadtest": "node scripts/load-test.mjs",
     "deploy": "node scripts/build-rules.mjs --require-admin && vite build && firebase deploy --only hosting,firestore,storage"

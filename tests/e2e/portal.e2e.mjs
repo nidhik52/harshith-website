@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 const BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:5199";
 const PROJECT = process.env.E2E_PROJECT || "demo-harshith-nidhi";
+const DATABASE = process.env.E2E_DATABASE || "(default)";
 const AUTH = "http://127.0.0.1:9099";
 const ADMIN = { email: "e2e-admin@example.com", password: "admin-pass-123" };
 const GUEST = { username: "guest_e2e", password: "vivah-e2e-1" };
@@ -32,7 +33,7 @@ const step = async (name, fn) => {
 
 const createVerifiedAdmin = async () => {
   await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: "DELETE" });
-  await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
+  await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/${DATABASE}/documents`, { method: "DELETE" });
   const res = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -299,7 +300,7 @@ const main = async () => {
           })
       );
       assert.ok(token, "guest ID token found");
-      const base = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+      const base = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/${DATABASE}/documents`;
       const write = await fetch(`${base}/site/details`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },

@@ -35,16 +35,28 @@ if (invalid.length) {
 }
 
 const list = `[${emails.map((e) => `'${e}'`).join(", ")}]`;
+const databaseId =
+  process.env.FIRESTORE_DATABASE_ID ??
+  process.env.VITE_FIRESTORE_DATABASE_ID ??
+  fileEnv.VITE_FIRESTORE_DATABASE_ID ??
+  "(default)";
+if (!/^(\(default\)|[a-z][a-z0-9-]{2,62})$/.test(databaseId)) {
+  console.error(`Invalid Firestore database ID: ${databaseId}`);
+  process.exit(1);
+}
 const outDir = join(root, "firebase", "generated");
 mkdirSync(outDir, { recursive: true });
 
 for (const name of ["firestore.rules", "storage.rules"]) {
   const template = readFileSync(join(root, "firebase", `${name}.template`), "utf8");
-  writeFileSync(join(outDir, name), template.replaceAll("__ADMIN_EMAILS__", list));
+  writeFileSync(
+    join(outDir, name),
+    template.replaceAll("__ADMIN_EMAILS__", list).replaceAll("__FIRESTORE_DATABASE__", databaseId)
+  );
 }
 
 if (!emails.length && process.argv.includes("--require-admin")) {
   console.error("ADMIN_EMAILS is empty: no bootstrap administrator could sign in. Set it in .env.local.");
   process.exit(1);
 }
-console.log(`Security rules generated with ${emails.length} bootstrap admin e-mail(s).`);
+console.log(`Security rules generated for Firestore database "${databaseId}" with ${emails.length} bootstrap admin e-mail(s).`);

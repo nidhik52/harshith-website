@@ -14,7 +14,7 @@ service firebase.storage {
     }
 
     function memberPath() {
-      return /databases/(default)/documents/members/$(request.auth.uid);
+      return /databases/__FIRESTORE_DATABASE__/documents/members/$(request.auth.uid);
     }
 
     function isBootstrapAdmin() {

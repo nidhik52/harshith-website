@@ -3,7 +3,8 @@
 #   Secrets:   FIREBASE_SERVICE_ACCOUNT  (JSON key of a deploy-only service account)
 #              ADMIN_EMAILS              (comma-separated bootstrap admin e-mails)
 #   Variables: VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
-#              VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID
+#              VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID,
+#              VITE_FIRESTORE_DATABASE_ID (e.g. "database"; must match firebase.json)
 name: Deploy to Firebase
 
 on:
@@ -28,6 +29,7 @@ jobs:
         run: node scripts/build-rules.mjs --require-admin
         env:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+          FIRESTORE_DATABASE_ID: ${{ vars.VITE_FIRESTORE_DATABASE_ID }}
       - name: Build
         run: npm run build
         env:
@@ -37,6 +39,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIRESTORE_DATABASE_ID: ${{ vars.VITE_FIRESTORE_DATABASE_ID }}
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

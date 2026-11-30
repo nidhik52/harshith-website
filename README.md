@@ -10,7 +10,7 @@ Royal Pangath, Sacred Rituals, games, live stream and an admin suite) backed by 
 | Hosting | Firebase Hosting (`firebase.json`, SPA rewrite). `render.yaml` still works as an alternative. |
 | Sign-in | Firebase Authentication (e-mail/password). Guests use a username (mapped to `<username>@guests.harshith-nidhi-wedding.web.app`); admins use their e-mail. |
 | Authorisation | Server-side Security Rules. Access requires a `members/{uid}` document written by an admin; admins are `role: "admin"` members or a verified e-mail listed in `ADMIN_EMAILS` at deploy time. |
-| Data | Cloud Firestore with live listeners – every browser sees the same data. |
+| Data | Cloud Firestore (named database `database`, set by `VITE_FIRESTORE_DATABASE_ID` and `firebase.json`) with live listeners – every browser sees the same data. |
 | Photos | Firebase Storage (`gallery/{photoId}/{file}`) + Firestore metadata; Google Drive / external links are also supported. |
 
 ### Firestore collections
@@ -72,7 +72,7 @@ npm run loadtest     # isolated load test (emulators + vite preview), 10/25/50/1
 
 ## Deployment
 
-1. Put the Firebase Web App values and `ADMIN_EMAILS=<your admin e-mail>` in `.env.local`.
+1. Put the Firebase Web App values, `VITE_FIRESTORE_DATABASE_ID=database` and `ADMIN_EMAILS=<your admin e-mail>` in `.env.local`.
 2. `npx firebase login`
 3. `npm run deploy` – generates the Security Rules (with your admin e-mail), builds, and deploys Hosting, Firestore rules and Storage rules.
 

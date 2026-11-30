@@ -18,6 +18,8 @@ services:
         sync: false
       - key: VITE_FIREBASE_APP_ID
         sync: false
+      - key: VITE_FIRESTORE_DATABASE_ID
+        value: database
     routes:
       - type: rewrite
         source: /*
