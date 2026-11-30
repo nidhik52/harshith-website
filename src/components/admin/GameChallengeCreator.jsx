@@ -11,14 +11,17 @@ import {
   Award,
   Users,
   CheckCircle2,
-  Share2
+  Share2,
+  Pencil
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import { GameEditorModal } from "./GameEditorModal";
 
 export const GameChallengeCreator = () => {
   const { 
     gameRounds, 
     addGameRound, 
+    updateGameRound,
     deleteGameRound, 
     awardTeamPoints, 
     awardPlayerPoints, 
@@ -28,41 +31,13 @@ export const GameChallengeCreator = () => {
     teamBonuses
   } = useWedding();
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  // null = closed, "new" = creating, otherwise the game being edited
+  const [editingGame, setEditingGame] = useState(null);
   const [selectedQrGame, setSelectedQrGame] = useState(null);
   const [teamPointSide, setTeamPointSide] = useState("groom");
   const [teamPointAmount, setTeamPointAmount] = useState(20);
   const [selectedPlayerId, setSelectedPlayerId] = useState(players[0]?.id || "");
   const [playerPointAmount, setPlayerPointAmount] = useState(15);
-
-  const [form, setForm] = useState({
-    title: "",
-    category: "Trivia",
-    desc: "",
-    pointsPerWin: 25,
-    status: "Active"
-  });
-
-  const handleCreateGame = (e) => {
-    e.preventDefault();
-    if (!form.title.trim()) return;
-
-    addGameRound(form);
-    setIsAddModalOpen(false);
-    setForm({
-      title: "",
-      category: "Trivia",
-      desc: "",
-      pointsPerWin: 25,
-      status: "Active"
-    });
-
-    confetti({
-      particleCount: 30,
-      spread: 40,
-      origin: { y: 0.6 }
-    });
-  };
 
   const handleAwardTeam = (e) => {
     e.preventDefault();
@@ -105,7 +80,7 @@ export const GameChallengeCreator = () => {
           </div>
 
           <button
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={() => setEditingGame("new")}
             className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs shadow flex items-center gap-1.5 cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
@@ -168,6 +143,9 @@ export const GameChallengeCreator = () => {
                       </span>
                     </div>
                     <h4 className="font-playfair text-base font-bold text-white">{g.title}</h4>
+                    <div className="text-[10px] text-slate-500">
+                      {g.status || "Active"} • {(g.questions || []).length} quiz question{(g.questions || []).length === 1 ? "" : "s"}
+                    </div>
                     <p className="text-xs text-slate-400">{g.desc}</p>
                   </div>
 
@@ -188,6 +166,16 @@ export const GameChallengeCreator = () => {
                         title="View Full QR Code"
                       >
                         <QrCode className="w-3.5 h-3.5 text-purple-400" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setEditingGame(g)}
+                        className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-amber-300 flex items-center gap-1"
+                        title="Edit game"
+                        aria-label={`Edit ${g.title}`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
 
                       <button
@@ -309,83 +297,15 @@ export const GameChallengeCreator = () => {
 
       </div>
 
-      {/* Add Game Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-          <div className="w-full max-w-md bg-slate-900 border border-purple-500/50 rounded-3xl p-6 shadow-2xl space-y-4">
-            <h3 className="font-playfair text-xl font-bold text-white">Create New Wedding Challenge</h3>
-
-            <form onSubmit={handleCreateGame} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Challenge Title *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Scavenger Hunt: Find the Hornbill"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Category</label>
-                  <select
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
-                  >
-                    <option value="Trivia">Couple Trivia</option>
-                    <option value="Sangeet">Sangeet / Antakshari</option>
-                    <option value="Physical Challenge">Tug of War / Sports</option>
-                    <option value="Photo Challenge">Photo Scavenger Hunt</option>
-                    <option value="Linguistic Fun">Konkani / Kannada Dialect</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Points per Win</label>
-                  <input
-                    type="number"
-                    min="5"
-                    max="100"
-                    value={form.pointsPerWin}
-                    onChange={(e) => setForm({ ...form, pointsPerWin: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono focus:border-amber-400 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Challenge Rules & Description</label>
-                <textarea
-                  rows="3"
-                  placeholder="Instructions for the guests to participate..."
-                  value={form.desc}
-                  onChange={(e) => setForm({ ...form, desc: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none resize-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="py-2 px-4 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="py-2 px-5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-500 text-white font-bold"
-                >
-                  Generate Challenge & QR
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* Create / edit game */}
+      {editingGame && (
+        <GameEditorModal
+          game={editingGame === "new" ? null : editingGame}
+          onClose={() => setEditingGame(null)}
+          onSave={(draft) =>
+            editingGame === "new" ? addGameRound(draft) : updateGameRound(editingGame.id, draft)
+          }
+        />
       )}
 
       {/* Expanded QR Modal */}

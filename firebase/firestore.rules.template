@@ -75,10 +75,24 @@ service cloud.firestore {
         && (!('size' in data) || (data.size is int && data.size <= 15 * 1024 * 1024));
     }
 
+    // Uploaded files must live under gallery/{this photo's id}/.
+    function storagePathMatches(data, photoId) {
+      return !('storagePath' in data) || data.storagePath == null
+        || data.storagePath.matches('gallery/' + photoId + '/[^/]+');
+    }
+
     match /photos/{photoId} {
       allow read: if canView();
-      allow create, update: if isAdmin() && validPhoto(request.resource.data);
-      allow delete: if isAdmin();
+      // Admins manage everything; guests may share photos credited to themselves.
+      allow create: if validPhoto(request.resource.data)
+        && storagePathMatches(request.resource.data, photoId)
+        && (isAdmin()
+            || (isMember()
+                && request.resource.data.uploadedBy == request.auth.uid
+                && str(request.resource.data.get('uploaderName', ''), 120)));
+      allow update: if isAdmin() && validPhoto(request.resource.data);
+      // Guests may remove only the photos they shared.
+      allow delete: if isAdmin() || (isMember() && resource.data.get('uploadedBy', null) == request.auth.uid);
     }
 
     // ---------- Games ----------

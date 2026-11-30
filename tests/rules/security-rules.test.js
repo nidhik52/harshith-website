@@ -117,10 +117,38 @@ describe("guests", () => {
     await assertFails(setDoc(doc(db, "members/guest1"), { name: "Guest One", role: "admin" }));
   });
 
-  it("cannot upload or delete gallery files", async () => {
+  it("can upload their own photos, tagged with their uid, but not as someone else", async () => {
     const storage = guest().storage();
-    await assertFails(uploadBytes(ref(storage, "gallery/ph-2/a.png"), PNG, { contentType: "image/png" }));
-    await assertFails(deleteObject(ref(storage, "gallery/ph-9/seed.png")));
+    const mine = { contentType: "image/png", customMetadata: { uploadedBy: "guest1" } };
+    await assertSucceeds(uploadBytes(ref(storage, "gallery/g1photo/a.png"), PNG, mine));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo2/a.png"), PNG, { contentType: "image/png" }));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo3/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "guest2" } }));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo4/a.html"), PNG, { contentType: "text/html", customMetadata: { uploadedBy: "guest1" } }));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo5/big.png"), new Uint8Array(15 * 1024 * 1024 + 1), mine));
+    // Strangers who are not on the guest list still cannot upload.
+    await assertFails(uploadBytes(ref(stranger().storage(), "gallery/s/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "stranger" } }));
+  });
+
+  it("can delete only the gallery files they uploaded", async () => {
+    await uploadBytes(ref(guest().storage(), "gallery/g1own/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "guest1" } });
+    await assertFails(deleteObject(ref(otherGuest().storage(), "gallery/g1own/a.png")));
+    await assertFails(deleteObject(ref(guest().storage(), "gallery/ph-9/seed.png"))); // admin's file
+    await assertSucceeds(deleteObject(ref(guest().storage(), "gallery/g1own/a.png")));
+  });
+
+  it("can share photo records credited to themselves and remove only their own", async () => {
+    const db = guest().firestore();
+    const photo = { title: "Haldi fun", url: "https://example.com/h.jpg", source: "url", uploadedBy: "guest1", uploaderName: "Guest One" };
+    await assertSucceeds(setDoc(doc(db, "photos/g1-photo"), photo));
+    await assertFails(setDoc(doc(db, "photos/g1-fake"), { ...photo, uploadedBy: "guest2" }));
+    await assertFails(setDoc(doc(db, "photos/g1-anon"), { title: "x", url: "https://example.com/x.jpg" }));
+    await assertFails(setDoc(doc(db, "photos/g1-path"), { ...photo, source: "storage", storagePath: "gallery/other-id/a.png" }));
+    await assertSucceeds(setDoc(doc(db, "photos/g1-stored"), { ...photo, source: "storage", storagePath: "gallery/g1-stored/a.png" }));
+    // No editing after sharing, and no deleting other people's photos.
+    await assertFails(updateDoc(doc(db, "photos/g1-photo"), { title: "renamed" }));
+    await assertFails(deleteDoc(doc(otherGuest().firestore(), "photos/g1-photo")));
+    await assertFails(deleteDoc(doc(db, "photos/ph-1")));
+    await assertSucceeds(deleteDoc(doc(db, "photos/g1-photo")));
   });
 
   it("can record exactly one quiz result per round for themselves, capped at 100 points", async () => {

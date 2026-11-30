@@ -33,9 +33,11 @@ service firebase.storage {
     }
 
     // Gallery photos: gallery/{photoId}/{fileName}
+    // Guests may upload too; every upload is tagged with its uploader's uid.
     match /gallery/{photoId}/{fileName} {
       allow read: if isBootstrapAdmin() || isMember();
-      allow create: if isAdmin()
+      allow create: if (isAdmin()
+          || (isMember() && request.resource.metadata.get('uploadedBy', '') == request.auth.uid))
         && resource == null
         && request.resource.size > 0
         && request.resource.size <= 15 * 1024 * 1024
@@ -44,7 +46,8 @@ service firebase.storage {
         && fileName.size() <= 120;
       // Uploaded files are immutable; replace by deleting and uploading again.
       allow update: if false;
-      allow delete: if isAdmin();
+      allow delete: if isAdmin()
+        || (isMember() && resource.metadata.get('uploadedBy', '') == request.auth.uid);
     }
 
     match /{allPaths=**} {

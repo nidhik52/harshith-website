@@ -109,7 +109,7 @@ const DownloadButton = ({ photo, className = "" }) => {
   );
 };
 
-// ---------------- Add photos (admin) ----------------
+// ---------------- Add photos (any signed-in guest or admin) ----------------
 const AddPhotosModal = ({ onClose, origin }) => {
   const { uploadPhoto, addPhoto, notify } = useWedding();
   const panelRef = usePortkey(origin);
@@ -157,7 +157,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
         const cancelled = error?.code === "storage/canceled";
         updateItem(item.key, {
           status: error instanceof DuplicatePhotoError ? "duplicate" : cancelled ? "cancelled" : "failed",
-          error: cancelled ? "Upload cancelled." : error?.code === "storage/unauthorized" ? "Upload rejected: you need administrator access and a supported image under 15 MB." : error.message,
+          error: cancelled ? "Upload cancelled." : error?.code === "storage/unauthorized" ? "Upload rejected: please sign in again and use a JPEG, PNG, WebP, GIF, HEIC or AVIF image under 15 MB." : error.message,
           task: null
         });
       }
@@ -311,6 +311,8 @@ const AddPhotosModal = ({ onClose, origin }) => {
 export const PhotoGallery = () => {
   const { photos, deletePhoto, currentUser } = useWedding();
   const isAdmin = currentUser?.role === "admin";
+  // Everyone signed in may share photos; guests may remove only their own.
+  const canRemove = (photo) => isAdmin || (photo.uploadedBy && photo.uploadedBy === currentUser?.uid);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [activePhoto, setActivePhoto] = useState(null);
   const [lightboxOrigin, setLightboxOrigin] = useState(null);
@@ -351,7 +353,7 @@ export const PhotoGallery = () => {
         <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70"></div>
       </div>
 
-      {isAdmin && (
+      {currentUser && (
         <div className="flex justify-end">
           <button
             type="button"
@@ -428,10 +430,15 @@ export const PhotoGallery = () => {
                 <div>
                   <h4 className="font-playfair text-base font-bold text-white group-hover:text-amber-300 transition-colors">{photo.title}</h4>
                   {photo.caption && <p className="text-xs text-slate-400 mt-1 leading-relaxed line-clamp-3">{photo.caption}</p>}
+                  {photo.uploaderName && (
+                    <p className="text-[10px] text-amber-300/80 mt-1.5">
+                      Shared by {photo.uploadedBy === currentUser?.uid ? "you" : photo.uploaderName}
+                    </p>
+                  )}
                 </div>
                 <div className="mt-3 pt-2 border-t border-slate-800 flex items-center justify-between">
                   <DownloadButton photo={photo} />
-                  {isAdmin && (
+                  {canRemove(photo) && (
                     <button
                       type="button"
                       onClick={(e) => handleDelete(photo, e.currentTarget.closest("[data-testid='gallery-card']"))}

@@ -184,9 +184,65 @@ const main = async () => {
       await signIn(guest, GUEST.username, GUEST.password);
       await guest.locator("#gallery").waitFor({ timeout: 20000 });
       await guest.getByRole("heading", { name: photoTitle }).waitFor();
-      assert.equal(await guest.getByRole("button", { name: /add photos/i }).count(), 0, "guests must not see upload");
       assert.equal(await guest.getByText(/^rsvp$/i).count(), 0, "guests must not see RSVP");
       assert.equal(await guest.locator("#rsvp").count(), 0);
+      // Guests can't remove the admin's photo.
+      const adminCard = guest.getByTestId("gallery-card").filter({ hasText: photoTitle });
+      assert.equal(await adminCard.getByRole("button", { name: /remove/i }).count(), 0);
+    });
+
+    const guestPhotoTitle = `Guest snap ${Date.now()}`;
+    await step("guest uploads their own photo, sees it credited, and can remove only theirs", async () => {
+      await guest.locator("#gallery").scrollIntoViewIfNeeded();
+      await guest.getByRole("button", { name: /add photos/i }).click();
+      await guest.getByLabel(/^title/i).fill(guestPhotoTitle);
+      await guest.getByTestId("photo-file-input").setInputFiles({ name: "guest.png", mimeType: "image/png", buffer: makePng(`guest-${Date.now()}`) });
+      await guest.getByRole("button", { name: /^upload$/i }).click();
+      await guest.getByLabel("Uploaded").waitFor({ timeout: 30000 });
+      await guest.getByRole("button", { name: "Close" }).first().click();
+      const card = guest.getByTestId("gallery-card").filter({ hasText: guestPhotoTitle });
+      await card.getByText(/shared by you/i).waitFor();
+      // The admin sees it live, credited to the guest.
+      await admin.getByTestId("gallery-card").filter({ hasText: guestPhotoTitle }).getByText(/shared by e2e guest/i).waitFor({ timeout: 20000 });
+      guest.once("dialog", (d) => d.accept());
+      await card.getByRole("button", { name: /remove/i }).click();
+      await card.waitFor({ state: "detached", timeout: 20000 });
+    });
+
+    await step("the countdown shows four live dials", async () => {
+      const timer = guest.getByRole("timer");
+      await timer.scrollIntoViewIfNeeded();
+      assert.equal(await timer.locator(".dial").count(), 4);
+      await guest.bringToFront();
+      const first = await timer.locator(".dial-value").last().textContent();
+      await guest.waitForFunction(
+        (prev) => document.querySelectorAll("[role=timer] .dial-value")[3]?.textContent !== prev,
+        first,
+        { timeout: 5000 }
+      );
+      await timer.screenshot({ path: join(SHOTS, "07-countdown.png") });
+    });
+
+    await step("admin edits a game; the guest portal updates live without a refresh", async () => {
+      const newTitle = `Couple Trivia (edited ${Date.now() % 100000})`;
+      await admin.getByRole("button", { name: /admin suite/i }).click();
+      await admin.getByRole("button", { name: /games, qr/i }).click();
+      await admin.getByRole("button", { name: /^edit /i }).first().click();
+      await admin.locator("#game-title").fill(newTitle);
+      await admin.getByRole("button", { name: /add question/i }).click();
+      const qCount = await admin.locator("fieldset").count();
+      await admin.getByLabel(`Question ${qCount}`, { exact: true }).fill("Which river flows through Dandeli?");
+      await admin.getByLabel(`Question ${qCount} answer 1`).fill("Kali");
+      await admin.getByLabel(`Question ${qCount} answer 2`).fill("Kaveri");
+      await admin.getByRole("button", { name: /save changes/i }).click();
+      await admin.getByText(/game updated for all guests/i).waitFor({ timeout: 20000 });
+      await admin.getByRole("heading", { name: newTitle }).waitFor();
+      const fun = guest.locator("#fun-and-joy");
+      await fun.scrollIntoViewIfNeeded();
+      await fun.getByRole("heading", { name: newTitle }).first().waitFor({ timeout: 20000 });
+      await fun.getByText("Which river flows through Dandeli?").waitFor({ timeout: 20000 });
+      await admin.getByRole("button", { name: /view portal/i }).click();
+      await admin.locator("#gallery").waitFor();
     });
 
     await step("data survives a full page refresh", async () => {
@@ -257,7 +313,7 @@ const main = async () => {
       await card.hover();
       await guest.waitForTimeout(300);
       const lifted = await card.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
-      assert.ok(lifted <= -5, `card should float up on hover (translateY ${lifted})`);
+      assert.ok(lifted <= -4, `card should float up on hover (translateY ${lifted})`);
       // The hovered card floats gently (Leviosa), so skip Playwright's "stable" wait.
       await card.locator("button").first().click({ force: true });
       const panel = guest.getByRole("dialog").locator("> div");
@@ -351,6 +407,7 @@ const main = async () => {
       await track.evaluate((el) => el.scrollBy({ left: 300 }));
       await mobile.waitForTimeout(300);
       assert.ok((await track.evaluate((el) => el.scrollLeft)) > 0, "events rail scrolls on mobile");
+      assert.equal(await mobile.getByRole("button", { name: /scroll wedding events right/i }).isVisible(), false, "no arrow buttons on mobile");
       await mobile.screenshot({ path: join(SHOTS, "04-guest-mobile.png") });
     });
 

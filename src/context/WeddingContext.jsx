@@ -360,10 +360,17 @@ export const WeddingProvider = ({ children }) => {
 
   // ---------- Photos ----------
   const uploadPhoto = (file, meta, callbacks) =>
-    uploadPhotoToStorage(fb, { ...meta, file, uploadedBy: currentUser?.uid }, callbacks);
+    uploadPhotoToStorage(
+      fb,
+      { ...meta, file, uploadedBy: currentUser?.uid, uploaderName: currentUser?.name || currentUser?.username || "" },
+      callbacks
+    );
 
   const addPhoto = (photo) =>
-    guard(() => addLinkPhoto(db, photo, currentUser?.uid), { success: "Photo added to the gallery.", rethrow: true });
+    guard(() => addLinkPhoto(db, photo, currentUser?.uid, currentUser?.name || currentUser?.username || ""), {
+      success: "Photo added to the gallery.",
+      rethrow: true
+    });
 
   const deletePhoto = (idOrPhoto) => {
     const photo = typeof idOrPhoto === "string" ? photos.find((p) => p.id === idOrPhoto) : idOrPhoto;
@@ -391,24 +398,46 @@ export const WeddingProvider = ({ children }) => {
 
   const awardTeamPoints = (side, points) => guard(() => addTeamBonus(db, side, points));
 
-  const addGameRound = (round) => {
+  // Games are shared documents: every guest's portal updates live when they change.
+  const normalizeQuestions = (questions) =>
+    (Array.isArray(questions) ? questions : [])
+      .map((q) => {
+        const options = (q.options || []).map((o) => String(o || "").trim().slice(0, 200));
+        return {
+          q: String(q.q || "").trim().slice(0, 300),
+          options,
+          correct: Math.min(Math.max(0, Number(q.correct) || 0), Math.max(0, options.length - 1))
+        };
+      })
+      .filter((q) => q.q && q.options.filter(Boolean).length >= 2);
+
+  const gameFields = (round) => ({
+    title: String(round.title || "").trim().slice(0, 140),
+    category: round.category || "Interactive Challenge",
+    desc: String(round.desc || "").trim().slice(0, 1000),
+    pointsPerWin: Math.min(100, Math.max(1, Number(round.pointsPerWin) || 20)),
+    status: ["Active", "Upcoming", "Completed"].includes(round.status) ? round.status : "Upcoming",
+    questions: normalizeQuestions(round.questions)
+  });
+
+  const addGameRound = async (round) => {
     const id = `gm-${Date.now()}`;
     const item = {
       id,
-      title: round.title,
-      category: round.category || "Interactive Challenge",
-      desc: round.desc || "",
-      pointsPerWin: Number(round.pointsPerWin) || 20,
-      status: round.status || "Upcoming",
+      ...gameFields(round),
       winnerSide: null,
       qrCodeData: `${window.location.origin}/#fun-and-joy`,
       order: Date.now()
     };
-    guard(() => createDoc(db, COL.gameRounds, id, item));
+    await guard(() => createDoc(db, COL.gameRounds, id, item), { success: `"${item.title}" is live for all guests.`, rethrow: true });
     return item;
   };
 
-  const updateGameRound = (id, fields) => guard(() => patchDoc(db, COL.gameRounds, id, fields));
+  const updateGameRound = (id, fields) => {
+    const { id: _id, createdAtMs: _c, ...rest } = fields;
+    const data = "title" in rest ? { ...rest, ...gameFields(rest) } : rest;
+    return guard(() => upsertDoc(db, COL.gameRounds, id, data), { success: "Game updated for all guests.", rethrow: true });
+  };
   const deleteGameRound = (id) => guard(() => removeDoc(db, COL.gameRounds, id));
 
   // ---------- Invitees ----------
