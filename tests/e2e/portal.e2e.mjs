@@ -271,20 +271,31 @@ const main = async () => {
       await timer.scrollIntoViewIfNeeded();
       await guest.bringToFront();
       assert.match(await timer.locator(".hc-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
-      const first = await timer.locator(".hc-digits").textContent();
-      assert.match(first, /^\d{2}:\d{2}:\d{2}:\d{2}$/);
+      const first = await timer.locator(".lc-digits").textContent();
+      assert.match(first, /^\d{2}:\d{2}:\d{2}$/);
+      assert.match(await timer.locator(".lc-days").textContent(), /^\d+ DAYS?$/);
       await guest.waitForFunction(
-        (prev) => document.querySelector("[role=timer] .hc-digits")?.textContent !== prev,
+        (prev) => document.querySelector("[role=timer] .lc-digits")?.textContent !== prev,
         first,
         { timeout: 5000 }
       );
-      assert.equal(await timer.locator(".hc-bezel").count(), 3, "three medallion dials");
-      assert.equal(await timer.locator(".hc-runes").evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
+      // The painted clock is the stage, and its parts move.
+      assert.equal(await timer.locator("image").first().getAttribute("href"), "/hogwarts-clock.jpg");
+      assert.equal(await timer.locator(".lc-gear").count(), 2, "both painted gears turn");
+      assert.equal(await timer.locator(".lc-gear").first().evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
+      assert.equal(await timer.locator(".lc-rune-sweep").evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
+      assert.equal(await timer.locator(".lc-sand").first().evaluate((el) => getComputedStyle(el).animationName), "lc-sand-fall");
+      const imgOk = await guest.evaluate(() => fetch("/hogwarts-clock.jpg").then((r) => r.ok && r.headers.get("content-type").includes("image")));
+      assert.equal(imgOk, true, "clock image is served");
       await timer.screenshot({ path: join(SHOTS, "07-clock.png") });
     });
 
     await step("Floo Network played when the portal appeared after sign-in", async () => {
       assert.equal(await guest.evaluate(() => window.__flooSeen === true), true);
+    });
+
+    await step("the ceremonies section has its heading", async () => {
+      await guest.locator("#ceremonies").getByRole("heading", { level: 2, name: /wedding ceremonies/i }).waitFor();
     });
 
     await step("event map links are clean Google Maps links", async () => {

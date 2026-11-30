@@ -913,29 +913,25 @@ html.vt-lumos-fade::view-transition-new(root) {
 }
 
 /* ==========================================================
-   Enchanted brass Muhurtham clock (candle-lit study)
+   Live magical Muhurtham clock (painted clock + motion layers)
    ========================================================== */
 .hogwarts-clock {
   position: relative;
   width: 100%;
-  max-width: 25rem;
+  max-width: 26rem;
   margin: 0 auto 1.5rem;
-  padding: 1rem 0.5rem 0.85rem;
+  padding: 0.85rem 0 0.8rem;
   border-radius: 1.5rem;
-  border: 1px solid rgba(201, 160, 82, 0.4);
+  border: 1px solid rgba(201, 160, 82, 0.45);
   overflow: hidden;
-  background:
-    radial-gradient(55% 45% at 50% 42%, rgba(255, 170, 70, 0.22), transparent 70%),
-    radial-gradient(30% 25% at 8% 88%, rgba(255, 190, 90, 0.18), transparent 70%),
-    radial-gradient(30% 25% at 92% 88%, rgba(255, 190, 90, 0.18), transparent 70%),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 22px),
-    linear-gradient(180deg, #23180f 0%, #140d07 60%, #1d130a 100%);
-  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 224, 160, 0.08);
+  background: linear-gradient(180deg, #1b120b, #0d0805);
+  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.9), 0 0 40px -18px rgba(255, 170, 70, 0.45);
 }
 
 .hc-title {
   position: relative;
-  margin: 0 0 0.1rem;
+  margin: 0 0 0.5rem;
+  padding: 0 1rem;
   text-align: center;
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
@@ -944,104 +940,118 @@ html.vt-lumos-fade::view-transition-new(root) {
 }
 
 .hc-svg {
-  position: relative;
   display: block;
   width: 100%;
   height: auto;
-}
-
-.hc-runes,
-.hc-gear-a,
-.hc-gear-b,
-.hc-bezel {
-  transform-box: view-box;
-}
-.hc-runes { transform-origin: 200px 182px; animation: hc-spin 160s linear infinite; }
-.hc-gear-a { transform-origin: 140px 190px; animation: hc-spin 26s linear infinite; }
-.hc-gear-b { transform-origin: 262px 172px; animation: hc-spin 20s linear infinite reverse; }
-
-.hc-stream { animation: hc-sand-fall 0.6s linear infinite; }
-
-.hc-digits {
-  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
-  font-weight: 700;
-  font-size: 34px;
-  letter-spacing: 1.5px;
-  font-variant-numeric: tabular-nums lining-nums;
-  animation: hc-flicker 2.4s ease-in-out infinite;
-}
-.hc-digits.small { font-size: 28px; }
-
-.hc-spark {
-  transform-box: fill-box;
-  animation: hc-spark 1.6s ease-out infinite;
-}
-
-.hc-plaque {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-  font-size: 12.5px;
-  fill: #3b2810;
+  aspect-ratio: 520 / 572;
 }
 
 .hc-date {
-  position: relative;
-  margin: 0.3rem 0 0;
+  margin: 0.55rem 0 0;
+  padding: 0 1rem;
   text-align: center;
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   color: rgba(255, 207, 115, 0.85);
 }
 
-/* candles in the corners */
-.hc-candle {
-  position: absolute;
-  bottom: 0.9rem;
-  width: 0.7rem;
-  height: 2.6rem;
-  border-radius: 3px 3px 2px 2px;
-  background: linear-gradient(90deg, #d9c9a3, #fff4dc 45%, #cdb98d);
-  box-shadow: 0 0 12px rgba(255, 190, 90, 0.35);
+.lc-gear,
+.lc-rune-sweep,
+.lc-glint,
+.lc-mote,
+.lc-spark,
+.lc-breathe,
+.lc-tick,
+.lc-flicker-a,
+.lc-flicker-b {
+  transform-box: view-box;
 }
-.hc-candle.left { left: 0.9rem; }
-.hc-candle.right { right: 0.9rem; height: 2rem; }
-.hc-candle i {
-  position: absolute;
-  left: 50%;
-  top: -0.95rem;
-  width: 0.5rem;
-  height: 0.9rem;
-  margin-left: -0.25rem;
-  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
-  background: radial-gradient(circle at 50% 70%, #fff7d6, #ffc04d 45%, rgba(255, 120, 30, 0.9) 70%, transparent 72%);
-  box-shadow: 0 0 14px 6px rgba(255, 170, 60, 0.45);
-  transform-origin: 50% 100%;
-  animation: hc-candle 1.8s ease-in-out infinite alternate;
+.lc-gear { animation: hc-spin 22s linear infinite; }
+.lc-gear.hc-turn-slow { animation-duration: 30s; }
+.lc-gear.reverse { animation-direction: reverse; }
+.lc-rune-sweep { animation: hc-spin 9s linear infinite; }
+.lc-rune-glint { animation: lc-glint-pulse 4s ease-in-out infinite; opacity: 0; }
+
+.lc-sand { animation: lc-sand-fall 0.5s linear infinite; }
+.lc-sand.slow { animation-duration: 0.8s; }
+.lc-mote { animation: lc-mote 2.6s ease-in-out infinite; opacity: 0; }
+.lc-breathe { animation: lc-breathe 3.2s ease-in-out infinite; transform-origin: center; }
+
+.lc-glint { animation: lc-sweep 5s ease-in-out infinite; }
+.lc-glint-b { animation-delay: 1.6s; }
+.lc-glint-c { animation-delay: 3.2s; }
+.lc-tick { animation: lc-tick 900ms ease-out forwards; opacity: 0; }
+
+.lc-flicker-a { animation: lc-flicker 1.7s ease-in-out infinite alternate; }
+.lc-flicker-b { animation: lc-flicker 2.3s ease-in-out infinite alternate-reverse; }
+
+.lc-digits {
+  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 31px;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums lining-nums;
+  animation: hc-flicker 2.4s ease-in-out infinite;
 }
+.lc-digits.small { font-size: 26px; }
+.lc-days {
+  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 3px;
+  fill: #ffb54d;
+  opacity: 0.85;
+}
+.lc-spark { animation: lc-spark 1.6s ease-out infinite; opacity: 0; }
 
 @keyframes hc-spin { to { transform: rotate(360deg); } }
-@keyframes hc-sand-fall { to { stroke-dashoffset: -6; } }
 @keyframes hc-flicker {
   0%, 100% { opacity: 1; }
-  45% { opacity: 0.86; }
+  45% { opacity: 0.85; }
   50% { opacity: 0.97; }
-  70% { opacity: 0.9; }
+  72% { opacity: 0.9; }
 }
-@keyframes hc-spark {
+@keyframes lc-sand-fall { to { stroke-dashoffset: -6; } }
+@keyframes lc-mote {
+  0% { opacity: 0; transform: translateY(0); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(18px); }
+}
+@keyframes lc-breathe {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.6; }
+}
+@keyframes lc-sweep {
+  0% { transform: translateX(-10px); opacity: 0; }
+  15% { opacity: 1; }
+  45% { transform: translateX(110px); opacity: 0; }
+  100% { transform: translateX(110px); opacity: 0; }
+}
+@keyframes lc-tick {
+  0% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+@keyframes lc-glint-pulse {
+  0%, 70%, 100% { opacity: 0; }
+  80% { opacity: 1; }
+}
+@keyframes lc-flicker {
+  0% { opacity: 0.55; }
+  30% { opacity: 0.85; }
+  55% { opacity: 0.6; }
+  80% { opacity: 1; }
+  100% { opacity: 0.7; }
+}
+@keyframes lc-spark {
   0% { transform: translateY(0); opacity: 0; }
   15% { opacity: 1; }
-  100% { transform: translateY(-34px); opacity: 0; }
-}
-@keyframes hc-candle {
-  0% { transform: rotate(-3deg) scaleY(1); }
-  50% { transform: rotate(2deg) scaleY(1.08); }
-  100% { transform: rotate(-1deg) scaleY(0.95); }
+  100% { transform: translateY(-38px); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hc-runes, .hc-gear-a, .hc-gear-b, .hc-stream, .hc-digits, .hc-spark, .hc-candle i { animation: none; }
-  .hc-spark { opacity: 0; }
+  .lc-gear, .lc-rune-sweep, .lc-rune-glint, .lc-sand, .lc-mote, .lc-breathe, .lc-glint,
+  .lc-tick, .lc-flicker-a, .lc-flicker-b, .lc-digits, .lc-spark { animation: none; }
+  .lc-spark, .lc-mote, .lc-rune-glint { opacity: 0; }
 }
 
 /* ---------- Golden Snitch & seeker ---------- */
