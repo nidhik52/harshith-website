@@ -99,7 +99,7 @@ async function runInner() {
   }
 
   // One "guest visit": sign in, load the portal data, view 4 photos, play a quiz round.
-  const visit = async (guest, round, stats) => {
+  const visit = async (guest, round, stats, write = true) => {
     const login = await timed(stats, "auth.signIn", () =>
       fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo`, {
         method: "POST",
@@ -131,6 +131,7 @@ async function runInner() {
       )
     );
     // Concurrent writes: each guest records one quiz result (rules-validated update).
+    if (!write) return;
     const mine = await fetch(`${FS}/players/${guest.localId}`, { headers: auth }).then((r) => r.json());
     const score = Number(mine.fields.score.integerValue || 0) + 20;
     const rounds = (mine.fields.completedRounds.arrayValue.values || []).map((v) => v.stringValue);
@@ -189,6 +190,41 @@ async function runInner() {
     console.log(`  static SPA: ${level.staticSite.requestsPerSec} req/s, p50 ${web.latency.p50}ms, p99 ${web.latency.p99}ms, non-2xx ${web.non2xx}, errors ${web.errors}`);
   }
   report.scenarios = await runScenarios(guests);
+
+  // Soak: steady load for LOAD_SOAK_SECONDS, watching for slow-downs or errors over time.
+  const soakSeconds = Number(process.env.LOAD_SOAK_SECONDS || 0);
+  if (soakSeconds > 0) {
+    const users = Math.min(Number(process.env.LOAD_SOAK_USERS || 50), guests.length);
+    const windows = [];
+    const end = Date.now() + soakSeconds * 1000;
+    let current = { lat: {}, errors: [], docsRead: 0, bytes: 0, started: Date.now() };
+    const flush = () => {
+      const all = Object.values(current.lat).flat();
+      windows.push({ second: Math.round((current.started - (end - soakSeconds * 1000)) / 1000), requests: all.length, errors: current.errors.length, p50: +stats(all).p50, p95: +stats(all).p95, sampleErrors: [...new Set(current.errors)].slice(0, 3) });
+      current = { lat: {}, errors: [], docsRead: 0, bytes: 0, started: Date.now() };
+    };
+    const ticker = setInterval(flush, 30000);
+    let r = 1000;
+    await Promise.all(
+      guests.slice(0, users).map(async (g) => {
+        let plays = 0;
+        while (Date.now() < end) {
+          r += 1;
+          // Like a real guest: an occasional quiz, never more rounds than the rules allow.
+          const play = Math.random() < 0.2 && plays < 30;
+          if (play) plays += 1;
+          await visit(g, r, current, play);
+          await new Promise((res) => setTimeout(res, 500 + Math.random() * 1500)); // think time
+        }
+      })
+    );
+    clearInterval(ticker);
+    flush();
+    const totalErrors = windows.reduce((a, w) => a + w.errors, 0);
+    report.scenarios.soak = { seconds: soakSeconds, users, windows, errors: totalErrors };
+    console.log(`\n== Soak: ${users} guests browsing continuously for ${soakSeconds}s ==`);
+    windows.forEach((w) => console.log(`  t+${String(w.second).padStart(4)}s  requests ${String(w.requests).padStart(5)}  errors ${w.errors}  p50 ${w.p50}ms  p95 ${w.p95}ms ${w.sampleErrors.join(" | ")}`));
+  }
   mkdirSync("test-results", { recursive: true });
   writeFileSync("test-results/load-test.json", JSON.stringify(report, null, 2));
   console.log("\nSaved test-results/load-test.json");

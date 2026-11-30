@@ -211,6 +211,7 @@ export const GameChallengeCreator = () => {
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">Target Team</label>
                 <select
+                  aria-label="Target team"
                   value={teamPointSide}
                   onChange={(e) => setTeamPointSide(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
@@ -260,6 +261,7 @@ export const GameChallengeCreator = () => {
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">Select Guest Player</label>
                 <select
+                  aria-label="Guest player to award"
                   value={selectedPlayerId}
                   onChange={(e) => setSelectedPlayerId(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-cyan-400 focus:outline-none"
@@ -276,6 +278,7 @@ export const GameChallengeCreator = () => {
                 <label className="block text-slate-300 font-semibold mb-1">Points to Award</label>
                 <input
                   type="number"
+                  aria-label="Points to award the guest"
                   min="5"
                   max="100"
                   value={playerPointAmount}

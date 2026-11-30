@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require("playwright");
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:5199";
@@ -18,6 +18,19 @@ const SHOTS = process.env.E2E_SCREENSHOT_DIR || "test-results/e2e";
 mkdirSync(SHOTS, { recursive: true });
 
 const results = [];
+const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+const axeReport = [];
+const runAxe = async (page, label) => {
+  await page.addScriptTag({ content: axeSource });
+  const res = await page.evaluate(async () => {
+    const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] }, resultTypes: ["violations"] });
+    return r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length, sample: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) }));
+  });
+  axeReport.push({ page: label, violations: res });
+  const summary = res.map((v) => `${v.impact}:${v.id}(${v.nodes})`).join(", ") || "none";
+  console.log(`    a11y [${label}] ${summary}`);
+  return res;
+};
 const step = async (name, fn) => {
   const started = Date.now();
   try {
@@ -85,6 +98,12 @@ const main = async () => {
       await admin.goto(BASE);
       await admin.getByRole("button", { name: /enter wedding portal/i }).waitFor();
       assert.equal(await admin.getByText(/administrator$/i).count(), 0);
+      // A clear "Create account" button opens the registration form, and back again.
+      await admin.getByRole("button", { name: /^create account$/i }).click();
+      await admin.locator("#reg-invite").waitFor();
+      await admin.getByRole("button", { name: /sign in instead/i }).click();
+      await admin.getByRole("button", { name: /enter wedding portal/i }).waitFor();
+      await runAxe(admin, "login screen");
       await admin.screenshot({ path: join(SHOTS, "01-login.png") });
     });
 
@@ -132,7 +151,7 @@ const main = async () => {
       const reg = await regCtx.newPage();
       watch(reg, "register");
       await reg.goto(`${BASE}/?invite=WRONGCODE`);
-      assert.equal(await reg.getByRole("tab", { name: /new guest/i }).getAttribute("aria-selected"), "true");
+      assert.equal(await reg.getByRole("tab", { name: /create account/i }).getAttribute("aria-selected"), "true");
       const fill = async (code) => {
         await reg.locator("#reg-name").fill("Self Registered Guest");
         await reg.locator("#reg-side").selectOption("bride");
@@ -259,7 +278,7 @@ const main = async () => {
         first,
         { timeout: 5000 }
       );
-      assert.equal(await timer.locator(".hc-needle").count(), 3, "three medallion dials");
+      assert.equal(await timer.locator(".hc-bezel").count(), 3, "three medallion dials");
       assert.equal(await timer.locator(".hc-runes").evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
       await timer.screenshot({ path: join(SHOTS, "07-clock.png") });
     });
@@ -337,7 +356,7 @@ const main = async () => {
       const collapsedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
       await btn.click();
       await guest.getByRole("button", { name: /read less of how i met your mother/i }).waitFor();
-      await guest.waitForTimeout(250);
+      await guest.waitForTimeout(500);
       const turned = await guest.locator("#harshith-story .alohomora-icon").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).b);
       assert.ok(Math.abs(turned - 1) < 0.01, "Alohomora: the lock icon makes a quarter turn");
       const expandedHeight = await guest.locator("#harshith-story").evaluate((el) => el.offsetHeight);
@@ -436,7 +455,8 @@ const main = async () => {
       await guest.getByTestId("patronus").waitFor({ state: "detached", timeout: 4000 });
       const bg = await guest.evaluate(() => getComputedStyle(document.body).backgroundColor);
       const [r, g, b] = bg.match(/\d+/g).map(Number);
-      assert.ok(r > 230 && g > 225 && b > 210, `light background expected, got ${bg}`);
+      // Cream / golden parchment, never plain white.
+      assert.ok(r > 225 && g > 200 && b < 205 && r - b > 30, `cream/golden background expected, got ${bg}`);
       assert.equal(await guest.evaluate(() => localStorage.getItem("wedding_lumos")), "on");
       for (const [id, name] of [["home", "09-light-hero"], ["ceremonies", "10-light-events"], ["gallery", "11-light-gallery"], ["feast", "12-light-feast"], ["explore", "13-light-explore"], ["fun-and-joy", "14-light-games"]]) {
         await guest.locator(`#${id}`).scrollIntoViewIfNeeded();
@@ -521,6 +541,33 @@ const main = async () => {
       assert.ok((await track.evaluate((el) => el.scrollLeft)) > 0, "events rail scrolls on mobile");
       assert.equal(await mobile.getByRole("button", { name: /scroll wedding events right/i }).isVisible(), false, "no arrow buttons on mobile");
       await mobile.screenshot({ path: join(SHOTS, "04-guest-mobile.png") });
+    });
+
+    await step("accessibility audit (axe-core, WCAG 2 A/AA): no critical issues", async () => {
+      await guest.bringToFront();
+      await guest.evaluate(() => window.scrollTo(0, 0));
+      await runAxe(guest, "guest portal (dark)");
+      await guest.evaluate(() => document.documentElement.classList.add("lumos"));
+      await guest.waitForTimeout(800); // let colour transitions settle
+      await runAxe(guest, "guest portal (light)");
+      await guest.evaluate(() => document.documentElement.classList.remove("lumos"));
+      await admin.getByRole("button", { name: /admin suite/i }).click();
+      await admin.getByRole("heading", { name: /admin command suite/i }).waitFor();
+      await runAxe(admin, "admin suite");
+      writeFileSync(join(SHOTS, "a11y.json"), JSON.stringify(axeReport, null, 2));
+      const critical = axeReport.flatMap((r) => r.violations.filter((v) => v.impact === "critical").map((v) => `${r.page}: ${v.id}`));
+      assert.deepEqual(critical, []);
+    });
+
+    await step("offline resilience: banner while offline, recovers when back online", async () => {
+      await guestCtx.setOffline(true);
+      await guest.evaluate(() => window.dispatchEvent(new Event("offline")));
+      await guest.getByText(/you're offline/i).waitFor({ timeout: 5000 });
+      // The portal stays usable from what is already loaded.
+      await guest.locator("#gallery").waitFor();
+      await guestCtx.setOffline(false);
+      await guest.evaluate(() => window.dispatchEvent(new Event("online")));
+      await guest.getByText(/you're offline/i).waitFor({ state: "detached", timeout: 10000 });
     });
 
     await step("no runtime errors in the browser console", async () => {

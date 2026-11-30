@@ -1,12 +1,42 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { parseWeddingDate, splitRemaining } from "../utils/countdown";
 
-const CX = 180;
-const CY = 170;
-const RUNE_R = 122;
-const RUNE_TEXT = "✦ HARSHITH ✦ NIDHI ✦ XIII · XII · MMXXVI ✦ SHUBHA VIVAHA ✦ FROM THE COAST TO THE GHATS ";
+/*
+ * Enchanted brass Muhurtham clock, modelled on a candle-lit Hogwarts desk
+ * clock: iron rim, bronze band of glowing runes, gimbal ring, turning gears,
+ * a glowing hourglass, fiery digits with rising sparks, and a wooden base with
+ * three enamelled medallions above brass plaques.
+ */
 
-// Builds a gear outline (alternating tooth/root radii) as an SVG path.
+const CX = 200;
+const CY = 182;
+
+// Elder Futhark runes drawn as strokes in a 6×10 box (font-independent).
+const RUNES = {
+  F: "M1 0V10M1 2L5 0M1 5L5 3",
+  U: "M1 10V0L5 3V10",
+  A: "M1 0V10M1 2L5 4M1 5L5 7",
+  R: "M1 10V0L4.5 2.5L1 5L5 10",
+  K: "M5 1L1 5L5 9",
+  G: "M1 1L5 9M5 1L1 9",
+  V: "M1 10V0L4.5 2.5L1 5",
+  H: "M1 0V10M5 0V10M1 3L5 7",
+  N: "M3 0V10M1 3L5 7",
+  I: "M3 0V10",
+  P: "M1 0V10M1 0L4 2M1 10L4 8",
+  S: "M4.5 0L1 4L5 6L1.5 10",
+  T: "M3 0V10M3 0L0.5 3M3 0L5.5 3",
+  B: "M1 0V10L4.5 7.5L1 5L4.5 2.5Z",
+  E: "M1 10V0L3 3L5 0V10",
+  M: "M1 10V0L5 6M5 10V0L1 6",
+  L: "M2 10V0L5 3",
+  D: "M1 0L5 10V0L1 10Z",
+  O: "M3 0L5.5 4L1 10M3 0L0.5 4L5 10",
+  "✦": "M3 2L4 5L3 8L2 5Z"
+};
+const RUNE_WORDS = "HARSHITH ✦ NIDHI ✦ SHUBHA VIVAHA ✦ KUNDAPURA ✦ DANDELI ✦".replace(/ /g, "");
+
+// Gear outline (alternating tooth/root radii) as a path.
 const gearPath = (cx, cy, outer, inner, teeth) => {
   const pts = [];
   const step = (Math.PI * 2) / (teeth * 4);
@@ -20,37 +50,34 @@ const gearPath = (cx, cy, outer, inner, teeth) => {
 
 const pad = (n) => String(n).padStart(2, "0");
 
-// A medallion gauge on the clock's base with a needle for one unit.
-const Medallion = ({ x, face, value, max, label }) => (
+// Embossed emblems for the three medallions (coast, forest, sacred fire).
+const EMBLEMS = {
+  wave: "M-13 4 C-9 -4 -4 -4 0 2 C4 8 9 8 13 0 M-13 10 C-9 2 -4 2 0 8 C4 14 9 14 13 6 M-8 -6 C-4 -12 4 -12 8 -6",
+  leaf: "M0 -14 C10 -8 10 6 0 13 C-10 6 -10 -8 0 -14 Z M0 -12 V12 M0 -4 L6 -9 M0 2 L-6 -3 M0 7 L5 3",
+  flame: "M0 -15 C6 -8 9 -2 7 5 C6 10 3 13 0 13 C-3 13 -6 10 -7 5 C-9 -2 -3 -6 0 -15 Z M0 -3 C3 1 3 6 0 9 C-3 6 -3 1 0 -3 Z"
+};
+
+const Medallion = ({ x, face, rim, emblem, value, max, label }) => (
   <g>
-    <circle cx={x} cy="392" r="25" fill="url(#hc-brass)" stroke="#3a2a12" strokeWidth="1.2" />
-    <circle cx={x} cy="392" r="20" fill={face} stroke="#1c1208" strokeWidth="1" />
-    {Array.from({ length: 12 }, (_, i) => (
-      <line
-        key={i}
-        x1={x}
-        y1="374.5"
-        x2={x}
-        y2={i % 3 === 0 ? "378.5" : "377"}
-        stroke="#f6dfa0"
-        strokeWidth={i % 3 === 0 ? 1.4 : 0.8}
-        transform={`rotate(${i * 30} ${x} 392)`}
-      />
-    ))}
-    <g className="hc-needle" style={{ transform: `rotate(${(value / max) * 360}deg)`, transformOrigin: `${x}px 392px` }}>
-      <path d={`M${x} 377 L${x + 2.2} 392 L${x - 2.2} 392 Z`} fill="#fbe7a6" />
+    <circle cx={x} cy="402" r="31" fill="url(#hc-brass)" stroke="#2c1d08" strokeWidth="1.4" />
+    <circle cx={x} cy="402" r="26.5" fill="none" stroke="#5a3d12" strokeWidth="1" />
+    {/* bezel indices turn with the unit they show */}
+    <g className="hc-bezel" style={{ transform: `rotate(${(value / max) * 360}deg)`, transformOrigin: `${x}px 402px` }}>
+      {Array.from({ length: 12 }, (_, i) => (
+        <circle key={i} cx={x} cy="373.5" r={i === 0 ? 1.8 : 0.9} fill={i === 0 ? "#fff1c2" : "#7a5a20"} transform={`rotate(${i * 30} ${x} 402)`} />
+      ))}
     </g>
-    <circle cx={x} cy="392" r="3" fill="url(#hc-brass)" stroke="#3a2a12" strokeWidth="0.8" />
-    <rect x={x - 32} y="424" width="64" height="17" rx="2.5" fill="url(#hc-brass)" stroke="#5b4214" strokeWidth="0.8" />
-    <text x={x} y="436.5" textAnchor="middle" className="hc-plaque">{label}</text>
+    <circle cx={x} cy="402" r="23" fill={`url(#${face})`} stroke={rim} strokeWidth="1.2" />
+    <path d={EMBLEMS[emblem]} transform={`translate(${x} 402)`} fill="none" stroke="#f0cf8a" strokeOpacity="0.85" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d={EMBLEMS[emblem]} transform={`translate(${x} 403)`} fill="none" stroke="#000" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
+    {/* plaque */}
+    <rect x={x - 40} y="442" width="80" height="20" rx="2" fill="url(#hc-plaque)" stroke="#5b4214" strokeWidth="0.9" />
+    <circle cx={x - 35.5} cy="452" r="1.3" fill="#5b4214" />
+    <circle cx={x + 35.5} cy="452" r="1.3" fill="#5b4214" />
+    <text x={x} y="456.5" textAnchor="middle" className="hc-plaque">{label}</text>
   </g>
 );
 
-/**
- * Muhurtham countdown as an enchanted brass clock: rotating rune ring,
- * turning gears, an hourglass that drains every minute, glowing ember digits
- * and three medallion dials on a wooden base.
- */
 export const HogwartsClock = ({ target: rawTarget }) => {
   const target = useMemo(() => parseWeddingDate(rawTarget), [rawTarget]);
   const [now, setNow] = useState(() => Date.now());
@@ -65,14 +92,22 @@ export const HogwartsClock = ({ target: rawTarget }) => {
   const arrived = valid && remaining <= 0;
   const t = splitRemaining(remaining);
 
-  // Sand: the top bulb empties over each minute.
+  // Hourglass: the top bulb drains over each minute.
   const top = arrived ? 0 : t.seconds / 60;
-  const bottom = 1 - top;
-  const topLevel = 92 + (1 - top) * 66; // y of the sand surface in the top bulb
-  const pile = 6 + bottom * 58; // height of the pile in the bottom bulb
+  const topLevel = 112 + (1 - top) * 58;
+  const pile = 6 + (1 - top) * 50;
 
-  const gearA = useMemo(() => gearPath(112, 178, 46, 39, 14), []);
-  const gearB = useMemo(() => gearPath(250, 162, 38, 32, 11), []);
+  const runes = useMemo(() => {
+    const r = 141;
+    const n = RUNE_WORDS.length;
+    return Array.from(RUNE_WORDS).map((ch, i) => {
+      const a = (i / n) * 360;
+      return { d: RUNES[ch] || RUNES["✦"], a, r };
+    });
+  }, []);
+
+  const gearA = useMemo(() => gearPath(140, 190, 52, 44, 16), []);
+  const gearB = useMemo(() => gearPath(262, 172, 42, 35, 13), []);
 
   const dateLine = valid
     ? new Intl.DateTimeFormat("en-IN", {
@@ -93,131 +128,220 @@ export const HogwartsClock = ({ target: rawTarget }) => {
   return (
     <figure className="hogwarts-clock stay-dark" role="timer" aria-label={label}>
       <figcaption className="hc-title">{arrived ? "Shubha Vivaha" : "The Auspicious Muhurtham Begins In"}</figcaption>
-      <svg viewBox="0 0 360 452" className="hc-svg" aria-hidden="true">
+      <svg viewBox="0 0 400 478" className="hc-svg" aria-hidden="true">
         <defs>
           <linearGradient id="hc-brass" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#f3dc96" />
-            <stop offset="0.35" stopColor="#c9a24a" />
-            <stop offset="0.7" stopColor="#8a6424" />
-            <stop offset="1" stopColor="#d8b45c" />
+            <stop offset="0" stopColor="#e9cf86" />
+            <stop offset="0.3" stopColor="#b88d3c" />
+            <stop offset="0.65" stopColor="#7a5520" />
+            <stop offset="1" stopColor="#c9a052" />
           </linearGradient>
-          <linearGradient id="hc-iron" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#5b5f66" />
-            <stop offset="1" stopColor="#2a2c31" />
+          <linearGradient id="hc-plaque" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#f0dc9a" />
+            <stop offset="1" stopColor="#b8923f" />
+          </linearGradient>
+          <linearGradient id="hc-iron" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#6d6f74" />
+            <stop offset="0.5" stopColor="#3a3b3f" />
+            <stop offset="1" stopColor="#1e1f22" />
+          </linearGradient>
+          <linearGradient id="hc-bronze-band" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#6a4a1f" />
+            <stop offset="0.5" stopColor="#3f2a10" />
+            <stop offset="1" stopColor="#5d4019" />
           </linearGradient>
           <linearGradient id="hc-wood" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#6b4426" />
-            <stop offset="0.5" stopColor="#4a2d17" />
-            <stop offset="1" stopColor="#2e1b0d" />
+            <stop offset="0" stopColor="#7a4d29" />
+            <stop offset="0.45" stopColor="#53321a" />
+            <stop offset="1" stopColor="#2b190c" />
           </linearGradient>
+          <linearGradient id="hc-wood-top" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#8f5d34" />
+            <stop offset="1" stopColor="#5e3a1d" />
+          </linearGradient>
+          <linearGradient id="hc-panel" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#a8823c" />
+            <stop offset="0.5" stopColor="#7d5e27" />
+            <stop offset="1" stopColor="#5a4219" />
+          </linearGradient>
+          <radialGradient id="hc-face-copper" cx="0.4" cy="0.35" r="0.75">
+            <stop offset="0" stopColor="#c27a52" />
+            <stop offset="1" stopColor="#5e2a16" />
+          </radialGradient>
+          <radialGradient id="hc-face-emerald" cx="0.4" cy="0.35" r="0.75">
+            <stop offset="0" stopColor="#3f8a5c" />
+            <stop offset="1" stopColor="#123823" />
+          </radialGradient>
+          <radialGradient id="hc-face-bronze" cx="0.4" cy="0.35" r="0.75">
+            <stop offset="0" stopColor="#b8814c" />
+            <stop offset="1" stopColor="#56331a" />
+          </radialGradient>
           <linearGradient id="hc-sand" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffe7a3" />
-            <stop offset="1" stopColor="#e7a83b" />
+            <stop offset="0" stopColor="#ffe9a8" />
+            <stop offset="1" stopColor="#f0a23a" />
+          </linearGradient>
+          <linearGradient id="hc-fire" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff4c2" />
+            <stop offset="0.45" stopColor="#ffc24d" />
+            <stop offset="1" stopColor="#ff6a1a" />
           </linearGradient>
           <radialGradient id="hc-glow" cx="0.5" cy="0.5" r="0.5">
-            <stop offset="0" stopColor="#ffb347" stopOpacity="0.45" />
+            <stop offset="0" stopColor="#ffb347" stopOpacity="0.5" />
             <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
           </radialGradient>
           <radialGradient id="hc-glass" cx="0.4" cy="0.3" r="0.8">
-            <stop offset="0" stopColor="#ffffff" stopOpacity="0.28" />
-            <stop offset="1" stopColor="#b9d6e8" stopOpacity="0.06" />
+            <stop offset="0" stopColor="#ffffff" stopOpacity="0.3" />
+            <stop offset="1" stopColor="#c9dfe9" stopOpacity="0.06" />
           </radialGradient>
           <filter id="hc-ember" x="-20%" y="-60%" width="140%" height="220%">
-            <feGaussianBlur stdDeviation="2.4" result="b" />
+            <feGaussianBlur stdDeviation="2.6" result="b" />
             <feMerge>
               <feMergeNode in="b" />
               <feMergeNode in="b" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <filter id="hc-rune-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="1.4" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
           <clipPath id="hc-glass-clip">
-            <path d="M154 90 C154 124 171 152 178 170 C171 188 154 216 154 250 L206 250 C206 216 189 188 182 170 C189 152 206 124 206 90 Z" />
+            <path d="M176 108 C176 140 192 162 198 182 C192 202 176 224 176 256 L224 256 C224 224 208 202 202 182 C208 162 224 140 224 108 Z" />
           </clipPath>
-          <path id="hc-rune-path" d={`M ${CX - RUNE_R} ${CY} a ${RUNE_R} ${RUNE_R} 0 1 1 ${RUNE_R * 2} 0 a ${RUNE_R} ${RUNE_R} 0 1 1 ${-RUNE_R * 2} 0`} />
         </defs>
 
-        {/* candle-light glow behind the clock */}
-        <circle cx={CX} cy={CY} r="170" fill="url(#hc-glow)" />
+        {/* candle-light glow */}
+        <circle cx={CX} cy={CY + 20} r="190" fill="url(#hc-glow)" />
 
-        {/* stand uprights */}
-        <path d="M78 352 C60 300 40 240 44 170 L58 170 C56 236 74 296 96 352 Z" fill="url(#hc-brass)" stroke="#4a3412" strokeWidth="1" />
-        <path d="M282 352 C300 300 320 240 316 170 L302 170 C304 236 286 296 264 352 Z" fill="url(#hc-brass)" stroke="#4a3412" strokeWidth="1" />
-        <circle cx="40" cy="170" r="8" fill="url(#hc-brass)" stroke="#4a3412" />
-        <circle cx="320" cy="170" r="8" fill="url(#hc-brass)" stroke="#4a3412" />
+        {/* angular brass side stands with hinge knobs */}
+        <path d="M70 368 L52 238 C50 214 52 196 60 186 L84 186 C78 198 78 214 80 236 L104 368 Z" fill="url(#hc-brass)" stroke="#3a2a10" strokeWidth="1.2" />
+        <path d="M66 300 C66 270 70 250 76 236" fill="none" stroke="#3a2a10" strokeWidth="5" strokeLinecap="round" opacity="0.55" />
+        <path d="M330 368 L348 238 C350 214 348 196 340 186 L316 186 C322 198 322 214 320 236 L296 368 Z" fill="url(#hc-brass)" stroke="#3a2a10" strokeWidth="1.2" />
+        <path d="M334 300 C334 270 330 250 324 236" fill="none" stroke="#3a2a10" strokeWidth="5" strokeLinecap="round" opacity="0.55" />
+        <circle cx="52" cy="182" r="9" fill="url(#hc-brass)" stroke="#3a2a10" />
+        <circle cx="52" cy="182" r="3.5" fill="#3a2a10" />
+        <circle cx="348" cy="182" r="9" fill="url(#hc-brass)" stroke="#3a2a10" />
+        <circle cx="348" cy="182" r="3.5" fill="#3a2a10" />
 
-        {/* turning gears */}
+        {/* gears behind the hourglass */}
         <g className="hc-gear-a">
-          <path d={gearA} fill="url(#hc-brass)" stroke="#5b4214" strokeWidth="1" opacity="0.92" />
-          <circle cx="112" cy="178" r="26" fill="#22170b" opacity="0.55" />
-          {[0, 60, 120, 180, 240, 300].map((a) => (
-            <rect key={a} x="110" y="146" width="4" height="64" fill="url(#hc-brass)" transform={`rotate(${a} 112 178)`} />
+          <path d={gearA} fill="url(#hc-brass)" stroke="#4a3412" strokeWidth="1" />
+          <circle cx="140" cy="190" r="32" fill="#1d1309" opacity="0.6" />
+          {[0, 45, 90, 135].map((a) => (
+            <rect key={a} x="138" y="150" width="4" height="80" rx="2" fill="url(#hc-brass)" transform={`rotate(${a} 140 190)`} />
           ))}
-          <circle cx="112" cy="178" r="6" fill="url(#hc-brass)" stroke="#4a3412" />
+          <circle cx="140" cy="190" r="9" fill="url(#hc-brass)" stroke="#3a2a10" />
         </g>
         <g className="hc-gear-b">
-          <path d={gearB} fill="url(#hc-brass)" stroke="#5b4214" strokeWidth="1" opacity="0.92" />
-          <circle cx="250" cy="162" r="21" fill="#22170b" opacity="0.55" />
-          {[0, 72, 144, 216, 288].map((a) => (
-            <rect key={a} x="248" y="137" width="4" height="50" fill="url(#hc-brass)" transform={`rotate(${a} 250 162)`} />
+          <path d={gearB} fill="url(#hc-brass)" stroke="#4a3412" strokeWidth="1" />
+          <circle cx="262" cy="172" r="25" fill="#1d1309" opacity="0.6" />
+          {[0, 60, 120].map((a) => (
+            <rect key={a} x="260" y="141" width="4" height="62" rx="2" fill="url(#hc-brass)" transform={`rotate(${a} 262 172)`} />
           ))}
-          <circle cx="250" cy="162" r="5" fill="url(#hc-brass)" stroke="#4a3412" />
+          <circle cx="262" cy="172" r="7" fill="url(#hc-brass)" stroke="#3a2a10" />
         </g>
 
-        {/* rune ring */}
-        <circle cx={CX} cy={CY} r="134" fill="none" stroke="url(#hc-iron)" strokeWidth="6" />
-        <circle cx={CX} cy={CY} r="122" fill="none" stroke="url(#hc-brass)" strokeWidth="19" />
-        <circle cx={CX} cy={CY} r="111" fill="none" stroke="#3a2a12" strokeWidth="1.2" />
-        <circle cx={CX} cy={CY} r="133" fill="none" stroke="#3a2a12" strokeWidth="1" />
-        <g className="hc-runes">
-          <text className="hc-rune-text" dy="4">
-            <textPath href="#hc-rune-path" textLength={Math.round(2 * Math.PI * RUNE_R) - 6} lengthAdjust="spacing">
-              {RUNE_TEXT}
-            </textPath>
-          </text>
+        {/* iron rim + bronze band of glowing runes */}
+        <circle cx={CX} cy={CY} r="160" fill="none" stroke="url(#hc-iron)" strokeWidth="13" />
+        <circle cx={CX} cy={CY} r="166.5" fill="none" stroke="#111" strokeWidth="1" opacity="0.7" />
+        {Array.from({ length: 24 }, (_, i) => (
+          <circle key={i} cx={CX} cy={CY - 160} r="1.6" fill="#9a9ca2" transform={`rotate(${i * 15} ${CX} ${CY})`} />
+        ))}
+        <circle cx={CX} cy={CY} r="141" fill="none" stroke="url(#hc-bronze-band)" strokeWidth="24" />
+        <circle cx={CX} cy={CY} r="153" fill="none" stroke="#c9a052" strokeWidth="1.4" />
+        <circle cx={CX} cy={CY} r="129" fill="none" stroke="#c9a052" strokeWidth="1.4" />
+        <g className="hc-runes" filter="url(#hc-rune-glow)">
+          {runes.map((g, i) => (
+            <path
+              key={i}
+              d={g.d}
+              transform={`rotate(${g.a} ${CX} ${CY}) translate(${CX - 3} ${CY - g.r - 5})`}
+              fill="none"
+              stroke="#ffbe5c"
+              strokeWidth="1.25"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))}
         </g>
-        {/* inner gimbal */}
-        <ellipse cx={CX} cy={CY} rx="64" ry="104" fill="none" stroke="url(#hc-brass)" strokeWidth="4" opacity="0.85" />
+        {/* crown hinge at the top of the ring */}
+        <rect x="188" y="12" width="24" height="16" rx="3" fill="url(#hc-brass)" stroke="#3a2a10" />
+        <rect x="194" y="6" width="12" height="8" rx="2" fill="url(#hc-brass)" stroke="#3a2a10" />
+
+        {/* tilted gimbal ring */}
+        <ellipse cx={CX} cy={CY} rx="118" ry="44" transform={`rotate(-24 ${CX} ${CY})`} fill="none" stroke="url(#hc-brass)" strokeWidth="6" opacity="0.9" />
+        <ellipse cx={CX} cy={CY} rx="118" ry="44" transform={`rotate(-24 ${CX} ${CY})`} fill="none" stroke="#2c1d08" strokeWidth="1" opacity="0.6" />
 
         {/* hourglass */}
         <g>
-          <path d="M154 90 C154 124 171 152 178 170 C171 188 154 216 154 250 L206 250 C206 216 189 188 182 170 C189 152 206 124 206 90 Z" fill="url(#hc-glass)" stroke="#d9e8f2" strokeOpacity="0.55" strokeWidth="1.2" />
+          <ellipse cx={CX} cy="182" rx="40" ry="80" fill="url(#hc-glow)" />
+          <path d="M176 108 C176 140 192 162 198 182 C192 202 176 224 176 256 L224 256 C224 224 208 202 202 182 C208 162 224 140 224 108 Z" fill="url(#hc-glass)" stroke="#e2eef5" strokeOpacity="0.55" strokeWidth="1.2" />
           <g clipPath="url(#hc-glass-clip)">
-            <rect className="hc-sand" x="150" y={topLevel} width="60" height={170 - topLevel} fill="url(#hc-sand)" />
-            <path className="hc-sand" d={`M150 252 L150 ${252 - pile * 0.45} Q180 ${252 - pile * 1.35} 210 ${252 - pile * 0.45} L210 252 Z`} fill="url(#hc-sand)" />
-            {!arrived && <line className="hc-stream" x1="180" y1="168" x2="180" y2={252 - pile * 1.1} stroke="#ffe08a" strokeWidth="1.6" strokeDasharray="3 3" />}
+            <rect x="172" y={topLevel} width="56" height={184 - topLevel} fill="url(#hc-sand)" />
+            <path d={`M172 258 L172 ${258 - pile * 0.45} Q200 ${258 - pile * 1.35} 228 ${258 - pile * 0.45} L228 258 Z`} fill="url(#hc-sand)" />
+            {!arrived && <line className="hc-stream" x1="200" y1="180" x2="200" y2={258 - pile * 1.1} stroke="#ffe08a" strokeWidth="1.8" strokeDasharray="3 3" />}
           </g>
-          <rect x="140" y="80" width="80" height="11" rx="3" fill="url(#hc-brass)" stroke="#4a3412" />
-          <rect x="140" y="249" width="80" height="11" rx="3" fill="url(#hc-brass)" stroke="#4a3412" />
-          <rect x="143" y="90" width="4" height="160" fill="url(#hc-brass)" />
-          <rect x="213" y="90" width="4" height="160" fill="url(#hc-brass)" />
-          <circle cx="145" cy="85" r="3" fill="#f3dc96" />
-          <circle cx="215" cy="85" r="3" fill="#f3dc96" />
+          <rect x="164" y="96" width="72" height="12" rx="3" fill="url(#hc-brass)" stroke="#3a2a10" />
+          <rect x="160" y="91" width="80" height="6" rx="2" fill="url(#hc-brass)" stroke="#3a2a10" />
+          <rect x="164" y="256" width="72" height="12" rx="3" fill="url(#hc-brass)" stroke="#3a2a10" />
+          <rect x="160" y="267" width="80" height="6" rx="2" fill="url(#hc-brass)" stroke="#3a2a10" />
+          {[168, 229].map((x) => (
+            <g key={x}>
+              <rect x={x} y="108" width="4" height="148" fill="url(#hc-brass)" />
+              <circle cx={x + 2} cy="130" r="2.6" fill="url(#hc-brass)" />
+              <circle cx={x + 2} cy="182" r="2.6" fill="url(#hc-brass)" />
+              <circle cx={x + 2} cy="234" r="2.6" fill="url(#hc-brass)" />
+            </g>
+          ))}
         </g>
 
-        {/* glowing ember digits */}
-        <rect x="58" y="296" width="244" height="50" rx="9" fill="#120a05" stroke="url(#hc-brass)" strokeWidth="1.5" />
-        {arrived ? (
-          <text x={CX} y="330" textAnchor="middle" className="hc-digits small" filter="url(#hc-ember)">Married!</text>
-        ) : (
-          <>
-            <text x={CX} y="327" textAnchor="middle" className="hc-digits" filter="url(#hc-ember)">
+        {/* fiery digits with rising sparks */}
+        <g>
+          <path d="M92 300 L308 300 L298 346 L102 346 Z" fill="#160b05" opacity="0.92" />
+          {Array.from({ length: 16 }, (_, i) => (
+            <circle
+              key={i}
+              className="hc-spark"
+              cx={104 + ((i * 53) % 192)}
+              cy={346 - ((i * 7) % 10)}
+              r={0.9 + (i % 3) * 0.5}
+              fill={i % 2 ? "#ffd27a" : "#ff8a2a"}
+              style={{ animationDelay: `${(i * 173) % 1600}ms` }}
+            />
+          ))}
+          {arrived ? (
+            <text x={CX} y="335" textAnchor="middle" className="hc-digits small" fill="url(#hc-fire)" filter="url(#hc-ember)">Married!</text>
+          ) : (
+            <text x={CX} y="337" textAnchor="middle" className="hc-digits" fill="url(#hc-fire)" filter="url(#hc-ember)">
               {`${pad(t.days)}:${pad(t.hours)}:${pad(t.minutes)}:${pad(t.seconds)}`}
             </text>
-            {[["Days", 94], ["Hrs", 148], ["Min", 205], ["Sec", 261]].map(([l, x]) => (
-              <text key={l} x={x} y="341" textAnchor="middle" className="hc-digit-label">{l}</text>
-            ))}
-          </>
-        )}
+          )}
+        </g>
 
-        {/* wooden base with medallion dials */}
-        <rect x="30" y="352" width="300" height="96" rx="9" fill="url(#hc-wood)" stroke="#1c1006" strokeWidth="1.5" />
-        <rect x="36" y="356" width="288" height="7" rx="3" fill="url(#hc-brass)" opacity="0.9" />
-        <Medallion x={100} face="#6e1c1c" value={t.hours} max={24} label="Hours" />
-        <Medallion x={180} face="#174a33" value={t.minutes} max={60} label="Minutes" />
-        <Medallion x={260} face="#6a4220" value={t.seconds} max={60} label="Seconds" />
-        <circle cx="140" cy="392" r="6" fill="url(#hc-brass)" stroke="#3a2a12" />
-        <circle cx="220" cy="392" r="6" fill="url(#hc-brass)" stroke="#3a2a12" />
+        {/* wooden base: top face, brass front panel, medallions, knobs, plaques */}
+        <path d="M44 362 L356 362 L344 352 L56 352 Z" fill="url(#hc-wood-top)" stroke="#1c1006" strokeWidth="1" />
+        <rect x="40" y="361" width="320" height="110" rx="6" fill="url(#hc-wood)" stroke="#1c1006" strokeWidth="1.5" />
+        <rect x="52" y="370" width="296" height="64" rx="4" fill="url(#hc-panel)" stroke="#3a2a10" strokeWidth="1" />
+        {[58, 342].map((x) => [376, 428].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.8" fill="#e9cf86" />))}
+        <Medallion x={112} face="hc-face-copper" rim="#3a1a0a" emblem="wave" value={t.hours} max={24} label="Hours" />
+        <Medallion x={200} face="hc-face-emerald" rim="#0b2416" emblem="leaf" value={t.minutes} max={60} label="Minutes" />
+        <Medallion x={288} face="hc-face-bronze" rim="#3a210c" emblem="flame" value={t.seconds} max={60} label="Seconds" />
+        {[156, 244].map((x) => (
+          <g key={x}>
+            <rect x={x - 6} y="398" width="12" height="12" rx="2" fill="#3a2a10" />
+            <circle cx={x} cy="404" r="7" fill="url(#hc-brass)" stroke="#2c1d08" />
+            <circle cx={x - 2} cy="402" r="2" fill="#fff1c2" opacity="0.7" />
+          </g>
+        ))}
       </svg>
+
+      {/* candles either side, as in the study */}
+      <span className="hc-candle left" aria-hidden="true"><i /></span>
+      <span className="hc-candle right" aria-hidden="true"><i /></span>
+
       {dateLine && <p className="hc-date">{dateLine}</p>}
     </figure>
   );

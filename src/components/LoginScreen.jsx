@@ -12,7 +12,8 @@ import {
   Waves, 
   Trees, 
   ArrowRight,
-  Info
+  Info,
+  UserPlus
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -117,8 +118,8 @@ export const LoginScreen = () => {
           {/* Sign in / Register switch */}
           <div className="mb-4 grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-950/70 border border-slate-800" role="tablist" aria-label="Sign in or register">
             {[
-              ["signin", "I have a login"],
-              ["register", "New guest? Register"]
+              ["signin", "Sign in"],
+              ["register", "Create account"]
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -136,7 +137,15 @@ export const LoginScreen = () => {
           </div>
 
           {mode === "register" ? (
-            <RegisterForm cardRef={cardRef} />
+            <>
+              <RegisterForm cardRef={cardRef} />
+              <p className="mt-4 text-center text-xs text-slate-400">
+                Already have a login?{" "}
+                <button type="button" onClick={() => setMode("signin")} className="text-amber-300 font-semibold underline underline-offset-2 hover:text-amber-200">
+                  Sign in instead
+                </button>
+              </p>
+            </>
           ) : (
           <>
           {/* Access hint (the account list is no longer exposed before sign-in) */}
@@ -211,6 +220,22 @@ export const LoginScreen = () => {
               )}
             </button>
           </form>
+
+          {/* Create account call-to-action */}
+          <div className="mt-5 flex items-center gap-3 text-[11px] text-slate-500" aria-hidden="true">
+            <span className="h-px flex-1 bg-slate-800" />
+            <span>New to the portal?</span>
+            <span className="h-px flex-1 bg-slate-800" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setMode("register")}
+            className="mt-3 w-full py-3 px-4 rounded-xl border-2 border-[#D4AF37]/70 bg-slate-950/60 hover:bg-slate-900 text-amber-200 font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition-colors"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Create account</span>
+          </button>
+          <p className="mt-2 text-center text-[11px] text-slate-500">You'll need the invitation code from your invitation message.</p>
           </>
           )}
 

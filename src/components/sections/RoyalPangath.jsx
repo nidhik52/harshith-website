@@ -98,19 +98,19 @@ export const RoyalPangath = () => {
         {WEDDING_FEAST_MENU.map((dish, i) => (
           <div
             key={i}
-            role="button"
-            tabIndex={0}
-            aria-label={`View ${dish.name}`}
             onClick={(event) => openDish(event, dish)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openDish(event, dish);
-              }
-            }}
             className="leviosa flex-shrink-0 w-[min(300px,80vw)] sm:w-[320px] snap-start rounded-2xl overflow-hidden bg-slate-900/90 border border-amber-500/30 hover:border-amber-400 shadow-xl flex flex-col group transition-all cursor-pointer hover:shadow-amber-500/10"
           >
-            <div className="h-48 overflow-hidden relative">
+            {/* A real button opens the dish (keyboard & screen readers); the card itself is a mouse shortcut. */}
+            <button
+              type="button"
+              aria-label={`View ${dish.name}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                openDish(event, dish);
+              }}
+              className="block w-full text-left h-48 overflow-hidden relative focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
               <img
                 src={dish.image}
                 alt={dish.name}
@@ -125,7 +125,7 @@ export const RoyalPangath = () => {
               <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-950/85 backdrop-blur-sm border border-slate-700/50 text-[11px] font-medium text-white">
                 {dish.kannada}
               </div>
-            </div>
+            </button>
 
             <div className="p-4 flex-1 flex flex-col justify-between">
               <div>

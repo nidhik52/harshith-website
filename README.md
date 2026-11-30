@@ -81,7 +81,11 @@ npm run dev:emulators        # terminal 2 (VITE_USE_FIREBASE_EMULATORS=true)
 npm test             # unit + component tests (jsdom)
 npm run test:rules   # Security Rules + service integration tests on the emulators
 npm run test:e2e     # Playwright end-to-end (emulators + dev server)
-npm run loadtest     # isolated load test (emulators + vite preview) – see docs/LOAD_TESTING.md
+npm run perf         # page speed / latency under phone throttling
+npm run loadtest     # load, spike, registration rush, live fan-out, upload burst
+npm run loadtest:soak  # 3-minute soak test
+npm run live-check   # read-only smoke test of the live site (after deploying)
+# full plan and latest results: docs/PRELAUNCH_TESTING.md
 ```
 
 ## Deployment

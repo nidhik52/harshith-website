@@ -671,6 +671,11 @@ html.vt-fade::view-transition-new(root) {
    ivory/parchment and ink, and light accent text becomes deeper
    tones that stay legible on parchment.
    ========================================================== */
+/* Slightly lighter faint text in dark mode for WCAG AA contrast. */
+:root {
+  --color-slate-500: #8794a8;
+}
+
 html.lumos {
   color-scheme: light;
   --color-white: #1f1a12;
@@ -679,16 +684,16 @@ html.lumos {
   --color-slate-200: #2f2920;
   --color-slate-300: #40392d;
   --color-slate-400: #5a5244;
-  --color-slate-500: #7a7262;
+  --color-slate-500: #5f584a;
   --color-slate-600: #a2998a;
-  --color-slate-700: #d3c8b2;
-  --color-slate-800: #e7dcc6;
-  --color-slate-900: #fffaf0;
-  --color-slate-950: #f5eedf;
-  --color-amber-100: #5e4106;
-  --color-amber-200: #6f4c07;
-  --color-amber-300: #855c09;
-  --color-amber-400: #946a0b;
+  --color-slate-700: #cfb27a;
+  --color-slate-800: #e3cc9b;
+  --color-slate-900: #f8ebcd; /* cards: cream */
+  --color-slate-950: #f0deb6; /* panels & inputs: golden cream */
+  --color-amber-100: #523904;
+  --color-amber-200: #5e4106;
+  --color-amber-300: #6e4c06;
+  --color-amber-400: #75520a;
   --color-yellow-200: #6f4c07;
   --color-cyan-100: #134e5e;
   --color-cyan-200: #155e75;
@@ -723,17 +728,23 @@ html.lumos {
 }
 
 html.lumos body {
-  background-color: #f5eedf;
+  background-color: #eedcb3;
+  background-image: radial-gradient(120% 80% at 50% 0%, #f6e7c4 0%, #ecd7a8 60%, #e4c995 100%);
+  background-attachment: fixed;
   color: #1f1a12;
 }
 
 /* The few hard-coded midnight backgrounds */
 html.lumos [class*="bg-[#050e18]"] {
-  background-color: rgb(250 245 234 / 0.96);
+  background-color: rgb(241 223 182 / 0.96);
+}
+html.lumos main,
+html.lumos .min-h-screen[class*="bg-[#050e18]"] {
+  background-color: transparent;
 }
 html.lumos [class*="bg-[#0b1726]"],
 html.lumos [class*="to-[#0b1726]"] {
-  --tw-gradient-to: #fffaf0;
+  --tw-gradient-to: #f8ebcd;
 }
 
 /* Solid, saturated buttons and badges keep their original light text. */
@@ -771,6 +782,16 @@ html.lumos .stay-dark {
   --color-slate-300: #cbd5e1;
   --color-slate-400: #94a3b8;
   --color-amber-300: #fcd34d;
+}
+
+/* Small gold text in the top bar sits on a golden background: use a deeper gold. */
+html.lumos header :is([class*="text-amber-3"], [class*="text-amber-4"]) {
+  color: #4f3604;
+}
+
+/* Brand-gold text (#D4AF37) is too light on cream: deepen it. */
+html.lumos [class*="text-[#D4AF37]"] {
+  color: #6e4c06;
 }
 
 /* Real white surfaces (QR codes, invitation card) stay white. */
@@ -892,23 +913,29 @@ html.vt-lumos-fade::view-transition-new(root) {
 }
 
 /* ==========================================================
-   Enchanted brass Muhurtham clock
+   Enchanted brass Muhurtham clock (candle-lit study)
    ========================================================== */
 .hogwarts-clock {
+  position: relative;
   width: 100%;
-  max-width: 23rem;
+  max-width: 25rem;
   margin: 0 auto 1.5rem;
-  padding: 1rem 0.75rem 0.85rem;
+  padding: 1rem 0.5rem 0.85rem;
   border-radius: 1.5rem;
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(201, 160, 82, 0.4);
+  overflow: hidden;
   background:
-    radial-gradient(70% 55% at 50% 38%, rgba(255, 179, 71, 0.14), transparent 70%),
-    linear-gradient(180deg, #1a120b, #0d0905 70%, #120c07);
-  box-shadow: 0 28px 60px -28px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 224, 160, 0.08);
+    radial-gradient(55% 45% at 50% 42%, rgba(255, 170, 70, 0.22), transparent 70%),
+    radial-gradient(30% 25% at 8% 88%, rgba(255, 190, 90, 0.18), transparent 70%),
+    radial-gradient(30% 25% at 92% 88%, rgba(255, 190, 90, 0.18), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 22px),
+    linear-gradient(180deg, #23180f 0%, #140d07 60%, #1d130a 100%);
+  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 224, 160, 0.08);
 }
 
 .hc-title {
-  margin: 0 0 0.25rem;
+  position: relative;
+  margin: 0 0 0.1rem;
   text-align: center;
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
@@ -917,76 +944,104 @@ html.vt-lumos-fade::view-transition-new(root) {
 }
 
 .hc-svg {
+  position: relative;
   display: block;
   width: 100%;
   height: auto;
 }
 
-.hc-rune-text {
-  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
-  font-size: 11.5px;
-  font-weight: 700;
-  fill: #3b2810;
-  letter-spacing: 0.5px;
-}
-
 .hc-runes,
 .hc-gear-a,
-.hc-gear-b {
+.hc-gear-b,
+.hc-bezel {
   transform-box: view-box;
 }
-.hc-runes { transform-origin: 180px 170px; animation: hc-spin 150s linear infinite; }
-.hc-gear-a { transform-origin: 112px 178px; animation: hc-spin 24s linear infinite; }
-.hc-gear-b { transform-origin: 250px 162px; animation: hc-spin 18s linear infinite reverse; }
-.hc-needle { transform-box: view-box; }
+.hc-runes { transform-origin: 200px 182px; animation: hc-spin 160s linear infinite; }
+.hc-gear-a { transform-origin: 140px 190px; animation: hc-spin 26s linear infinite; }
+.hc-gear-b { transform-origin: 262px 172px; animation: hc-spin 20s linear infinite reverse; }
 
-.hc-stream {
-  animation: hc-sand-fall 0.6s linear infinite;
-}
+.hc-stream { animation: hc-sand-fall 0.6s linear infinite; }
 
 .hc-digits {
   font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
   font-weight: 700;
-  font-size: 27px;
-  letter-spacing: 2px;
-  fill: #ffcf73;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-.hc-digits.small { font-size: 22px; }
-
-.hc-digit-label {
-  font-family: 'Lato', system-ui, sans-serif;
-  font-size: 6.5px;
+  font-size: 34px;
   letter-spacing: 1.5px;
-  text-transform: uppercase;
-  fill: rgba(255, 207, 115, 0.6);
+  font-variant-numeric: tabular-nums lining-nums;
+  animation: hc-flicker 2.4s ease-in-out infinite;
+}
+.hc-digits.small { font-size: 28px; }
+
+.hc-spark {
+  transform-box: fill-box;
+  animation: hc-spark 1.6s ease-out infinite;
 }
 
 .hc-plaque {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 12.5px;
   fill: #3b2810;
 }
 
 .hc-date {
-  margin: 0.4rem 0 0;
+  position: relative;
+  margin: 0.3rem 0 0;
   text-align: center;
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   color: rgba(255, 207, 115, 0.85);
 }
 
-@keyframes hc-spin {
-  to { transform: rotate(360deg); }
+/* candles in the corners */
+.hc-candle {
+  position: absolute;
+  bottom: 0.9rem;
+  width: 0.7rem;
+  height: 2.6rem;
+  border-radius: 3px 3px 2px 2px;
+  background: linear-gradient(90deg, #d9c9a3, #fff4dc 45%, #cdb98d);
+  box-shadow: 0 0 12px rgba(255, 190, 90, 0.35);
 }
-@keyframes hc-sand-fall {
-  to { stroke-dashoffset: -6; }
+.hc-candle.left { left: 0.9rem; }
+.hc-candle.right { right: 0.9rem; height: 2rem; }
+.hc-candle i {
+  position: absolute;
+  left: 50%;
+  top: -0.95rem;
+  width: 0.5rem;
+  height: 0.9rem;
+  margin-left: -0.25rem;
+  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+  background: radial-gradient(circle at 50% 70%, #fff7d6, #ffc04d 45%, rgba(255, 120, 30, 0.9) 70%, transparent 72%);
+  box-shadow: 0 0 14px 6px rgba(255, 170, 60, 0.45);
+  transform-origin: 50% 100%;
+  animation: hc-candle 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes hc-spin { to { transform: rotate(360deg); } }
+@keyframes hc-sand-fall { to { stroke-dashoffset: -6; } }
+@keyframes hc-flicker {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.86; }
+  50% { opacity: 0.97; }
+  70% { opacity: 0.9; }
+}
+@keyframes hc-spark {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-34px); opacity: 0; }
+}
+@keyframes hc-candle {
+  0% { transform: rotate(-3deg) scaleY(1); }
+  50% { transform: rotate(2deg) scaleY(1.08); }
+  100% { transform: rotate(-1deg) scaleY(0.95); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hc-runes, .hc-gear-a, .hc-gear-b, .hc-stream { animation: none; }
+  .hc-runes, .hc-gear-a, .hc-gear-b, .hc-stream, .hc-digits, .hc-spark, .hc-candle i { animation: none; }
+  .hc-spark { opacity: 0; }
 }
 
 /* ---------- Golden Snitch & seeker ---------- */
