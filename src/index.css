@@ -876,7 +876,7 @@ html.vt-lumos-fade::view-transition-new(root) {
   font-variant-numeric: lining-nums;
 }
 .mclock-band.upper {
-  font-size: 33px;
+  font-size: 31px;
   fill: #4a3112;
   paint-order: stroke;
   stroke: rgba(255, 246, 220, 0.55);
