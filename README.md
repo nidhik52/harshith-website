@@ -32,14 +32,14 @@ Royal Pangath dishes and Sacred Rituals are static design content shipped with t
 
 ## Spells: what they do and how to cast them
 
-Every effect has one job, lasts ≤ 550 ms unless it is a deliberate show-piece (Lumos), and falls back to a
+Every effect has one job, lasts about half a second or less, and falls back to a
 short cross-fade, or is hidden, when the device asks for **reduced motion**
 (Windows: Settings → Accessibility → Visual effects → Animation effects off;
 macOS/iOS: Accessibility → Motion → Reduce Motion; Android: Remove animations).
 
 | Spell | What you see | How to cast it on the site | Code |
 | --- | --- | --- | --- |
-| **Lumos** | A silver stag patronus gallops across the whole screen and dissolves; light spreads out of the button and the portal turns to cream-and-gold parchment | Click **✦ Lumos** in the top bar (any signed-in page). The choice is remembered on that device | `magic/Lumos.jsx` |
+| **Lumos** | Light spreads out of the button in a growing circle and the portal turns to cream-and-gold parchment | Click **✦ Lumos** in the top bar (any signed-in page). The choice is remembered on that device | `magic/Lumos.jsx` |
 | **Nox** | The light shrinks back into the button and the night returns | Click **☾ Nox** (the same button while in light mode) | `magic/Lumos.jsx` |
 | **Apparition** | The page twists into the centre and the new view snaps out | Admins: click **View Portal** / **Admin Suite** in the top bar | `magic/spells.js` → `apparate()` |
 | **Floo Network** | Emerald flames with rising embers sweep up and part | Sign in – it plays as the portal appears | `magic/spells.js` → `flooWipe()` |
@@ -108,7 +108,7 @@ npm run live-check     # read-only smoke test of the LIVE site (run after every 
 | **Unit & component** (34) | Photo validation & Drive links, safe file names, hashing, migration planning & import/export, usernames, countdown maths (IST), game validation, map-link clean-up, story Read more, horizontal rails, RSVP removal | **34 / 34 pass** |
 | **Security Rules** (24) | Anonymous & outsider access denied; guests read shared content only; guests upload/delete only their own photos; one quiz result per round, ≤ 100 pts; admins manage everything; invalid photo metadata and storage paths rejected; uploads limited to images ≤ 15 MB and immutable; self-registration only with the right invitation code and never as admin; invitation code private | **24 / 24 pass** |
 | **Service integration** (16) | Real upload with progress → download → duplicate refused → delete removes file and record; Drive links; admin creates guest logins without losing their session; guest player profile & quiz; revoked guests lose access; migration skips existing data, is idempotent, overwrites only on request | **16 / 16 pass** |
-| **End-to-end browser** (33 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; four horizontal rails; Explore intact; live clock ticking & moving parts; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **33 / 33 pass** |
+| **End-to-end browser** (33 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; four horizontal rails; Explore intact; live clock ticking & moving parts; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos (light circle) → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **33 / 33 pass** |
 | **Accessibility** (axe-core, WCAG 2 A/AA) | Login, portal (dark and light), Admin Suite | **0 violations** (13 found and fixed: dish cards, unlabelled admin fields, contrast) |
 | **Offline** | Network drops mid-visit | Offline banner, portal stays usable, recovers |
 | **Load** | 50 / 100 / 250 / 500 guests at once (sign-in, all content, 4 photos, a quiz) | **0 errors** at every level (5,500 backend requests at 500) |
