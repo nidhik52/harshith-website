@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWedding } from "../context/WeddingContext";
 import {
   Plus,
@@ -14,7 +14,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Play,
-  Music
+  Music,
+  ArrowLeft,
+  Images
 } from "lucide-react";
 import { HorizontalScroller } from "./HorizontalScroller";
 import { castProtego, evanesco, portkeyTug, usePortkey } from "./magic/spells";
@@ -31,7 +33,6 @@ import {
   DuplicatePhotoError
 } from "../services/photoService";
 
-const categories = ["all", ...PHOTO_CATEGORIES];
 
 const REPARO_TILES = Array.from({ length: 9 }, (_, i) => ({
   x: `${((i * 37) % 30) - 15}px`,
@@ -42,7 +43,7 @@ const REPARO_TILES = Array.from({ length: 9 }, (_, i) => ({
 // Gallery media with graceful fallback: retries a fresh Storage URL once, then
 // shows a placeholder. Photos render as images; videos as a still frame on the
 // card and a player when opened (`controls`); audio as a card with a player.
-const GalleryImage = ({ photo, className, alt, eager = false, controls = false }) => {
+const GalleryImage = ({ photo, className, alt, eager = false, controls = false, badge = true }) => {
   const { firebase } = useWedding();
   const [src, setSrc] = useState(() => photoDisplayUrl(photo));
   const [failed, setFailed] = useState(false);
@@ -99,11 +100,11 @@ const GalleryImage = ({ photo, className, alt, eager = false, controls = false }
       <>
         {/* #t= shows a frame from half a second in as the card's still */}
         <video src={`${src}#t=0.5`} muted playsInline preload="metadata" onError={onError} className={className} aria-hidden="true" tabIndex={-1} data-testid="gallery-video" />
-        <span className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
+        {badge && <span className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
           <span className="p-3.5 rounded-full bg-slate-950/70 border border-amber-400/60 text-amber-200 shadow-[0_0_24px_rgba(212,175,55,0.35)]">
             <Play className="w-6 h-6 translate-x-0.5" fill="currentColor" />
           </span>
-        </span>
+        </span>}
       </>
     );
   }
@@ -166,11 +167,11 @@ const DownloadButton = ({ photo, className = "" }) => {
 };
 
 // ---------------- Add photos (any signed-in guest or admin) ----------------
-const AddPhotosModal = ({ onClose, origin }) => {
+const AddPhotosModal = ({ onClose, origin, initialCategory, onAdded }) => {
   const { uploadPhoto, addPhoto, notify } = useWedding();
   const panelRef = usePortkey(origin);
   const [mode, setMode] = useState("upload");
-  const [category, setCategory] = useState("Pre Wedding");
+  const [category, setCategory] = useState(initialCategory || "Pre Wedding");
   const [caption, setCaption] = useState("");
   const [title, setTitle] = useState("");
   const [link, setLink] = useState("");
@@ -219,7 +220,10 @@ const AddPhotosModal = ({ onClose, origin }) => {
       }
     }
     setBusy(false);
-    if (ok) notify(`${ok} file${ok > 1 ? "s" : ""} uploaded – visible to every guest.`, "success");
+    if (ok) {
+      notify(`${ok} file${ok > 1 ? "s" : ""} uploaded – visible to every guest.`, "success");
+      onAdded?.(category);
+    }
   };
 
   const submitLink = async (e) => {
@@ -228,6 +232,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
     setBusy(true);
     try {
       await addPhoto({ url: link, title, category, caption });
+      onAdded?.(category);
       onClose();
     } catch (error) {
       setLinkError(error.message);
@@ -364,12 +369,31 @@ const AddPhotosModal = ({ onClose, origin }) => {
 };
 
 // ---------------- Gallery ----------------
+
+// Album cover: the newest photo in the album, else a video frame, else whatever is there.
+const albumCover = (items) =>
+  items.find((p) => mediaKindOf(p) === "image" && p.source !== "drive-folder") ||
+  items.find((p) => mediaKindOf(p) === "video") ||
+  items[0];
+
+const countLabel = (items) => {
+  const n = { image: 0, video: 0, audio: 0 };
+  items.forEach((p) => {
+    n[mediaKindOf(p)] += 1;
+  });
+  const parts = [];
+  if (n.image) parts.push(`${n.image} photo${n.image > 1 ? "s" : ""}`);
+  if (n.video) parts.push(`${n.video} video${n.video > 1 ? "s" : ""}`);
+  if (n.audio) parts.push(`${n.audio} recording${n.audio > 1 ? "s" : ""}`);
+  return parts.join(" · ") || "No memories yet";
+};
 export const PhotoGallery = () => {
   const { photos, deletePhoto, currentUser } = useWedding();
   const isAdmin = currentUser?.role === "admin";
   // Everyone signed in may share photos; guests may remove only their own.
   const canRemove = (photo) => isAdmin || (photo.uploadedBy && photo.uploadedBy === currentUser?.uid);
-  const [selectedCategory, setSelectedCategory] = useState("all");
+  // null = the album overview; otherwise the category album that is open.
+  const [openCategory, setOpenCategory] = useState(null);
   const [activePhoto, setActivePhoto] = useState(null);
   const [lightboxOrigin, setLightboxOrigin] = useState(null);
   const [addModalOrigin, setAddModalOrigin] = useState(null);
@@ -377,7 +401,25 @@ export const PhotoGallery = () => {
   const lightboxRef = usePortkey(lightboxOrigin);
   const [deletingId, setDeletingId] = useState(null);
 
-  const filteredPhotos = selectedCategory === "all" ? photos : photos.filter((p) => p.category === selectedCategory);
+  // One album per category that has memories, in the usual category order.
+  const albums = useMemo(() => {
+    const extra = [...new Set(photos.map((p) => p.category).filter((c) => c && !PHOTO_CATEGORIES.includes(c)))];
+    return [...PHOTO_CATEGORIES, ...extra]
+      .map((name) => ({ name, items: photos.filter((p) => (p.category || "Lovely Memories") === name) }))
+      .filter((album) => album.items.length > 0);
+  }, [photos]);
+  const currentAlbum = albums.find((a) => a.name === openCategory) || null;
+  const filteredPhotos = currentAlbum ? currentAlbum.items : [];
+
+  // If the open album empties (its last memory was removed), return to the albums.
+  useEffect(() => {
+    if (openCategory && !currentAlbum) setOpenCategory(null);
+  }, [openCategory, currentAlbum]);
+
+  const showAlbum = (name) => {
+    setOpenCategory(name);
+    requestAnimationFrame(() => document.getElementById("gallery")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
 
   const closeLightbox = useCallback(() => setActivePhoto(null), []);
   useEffect(() => {
@@ -422,31 +464,61 @@ export const PhotoGallery = () => {
         </div>
       )}
 
-      <div className="flex space-x-2 overflow-x-auto pb-4 custom-scrollbar" role="tablist" aria-label="Photo categories">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            role="tab"
-            aria-selected={selectedCategory === cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`flex-shrink-0 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-              selectedCategory === cat
-                ? "bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] text-white shadow-md border border-[#D4AF37]"
-                : "bg-slate-900/80 text-slate-400 hover:text-white border border-slate-800"
-            }`}
-          >
-            {cat === "all" ? "All Memories" : cat}
-          </button>
-        ))}
-      </div>
-
-      {filteredPhotos.length === 0 ? (
-        <div className="text-center py-12 rounded-3xl border border-dashed border-slate-700 text-slate-400 text-sm">
-          {photos.length === 0 ? "No memories have been added yet." : "No photos in this category yet."}
-        </div>
+      {!currentAlbum ? (
+        albums.length === 0 ? (
+          <div className="text-center py-12 rounded-3xl border border-dashed border-slate-700 text-slate-400 text-sm">
+            No memories have been added yet.
+          </div>
+        ) : (
+          <div key="albums" className="album-swap">
+            <HorizontalScroller label="Memory albums">
+              {albums.map((album) => {
+                const cover = albumCover(album.items);
+                return (
+                  <button
+                    key={album.name}
+                    type="button"
+                    data-testid="album-card"
+                    onClick={() => showAlbum(album.name)}
+                    aria-label={`Open the ${album.name} album, ${countLabel(album.items)}`}
+                    className="leviosa album-card flex-shrink-0 w-[min(300px,80vw)] sm:w-[340px] snap-start group relative aspect-4/5 rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-[#D4AF37]/60 shadow-xl text-left transition-colors duration-300"
+                  >
+                    <GalleryImage
+                      photo={cover}
+                      alt=""
+                      badge={false}
+                      className={`${mediaKindOf(cover) === "image" ? "watercolor-memory " : ""}absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700`}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent pointer-events-none" />
+                    <div className="absolute inset-x-0 bottom-0 p-5 pointer-events-none">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.25em] text-amber-300/90">
+                        <Images className="w-3.5 h-3.5" /> Album
+                      </span>
+                      <h3 className="font-playfair text-2xl font-bold text-white mt-1 group-hover:text-amber-200 transition-colors">{album.name}</h3>
+                      <p className="text-xs text-slate-300 mt-1">{countLabel(album.items)}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </HorizontalScroller>
+          </div>
+        )
       ) : (
-        <HorizontalScroller label="Visual memories gallery">
+        <div key={`album-${currentAlbum.name}`} className="album-swap space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setOpenCategory(null)}
+              className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl border border-[#D4AF37]/40 bg-slate-900/80 text-amber-200 text-xs font-semibold hover:bg-slate-800 hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> All albums
+            </button>
+            <div className="text-right">
+              <h3 className="font-playfair text-xl sm:text-2xl font-bold text-white">{currentAlbum.name}</h3>
+              <p className="text-xs text-slate-400">{countLabel(currentAlbum.items)}</p>
+            </div>
+          </div>
+        <HorizontalScroller label={`${currentAlbum.name} album`}>
           {filteredPhotos.map((photo) => (
             <div
               key={photo.id}
@@ -510,6 +582,7 @@ export const PhotoGallery = () => {
             </div>
           ))}
         </HorizontalScroller>
+        </div>
       )}
 
       {activePhoto && (
@@ -531,7 +604,14 @@ export const PhotoGallery = () => {
         </div>
       )}
 
-      {isAddModalOpen && <AddPhotosModal origin={addModalOrigin} onClose={() => setAddModalOrigin(null)} />}
+      {isAddModalOpen && (
+        <AddPhotosModal
+          origin={addModalOrigin}
+          initialCategory={openCategory || undefined}
+          onAdded={(category) => setOpenCategory(category)}
+          onClose={() => setAddModalOrigin(null)}
+        />
+      )}
     </section>
   );
 };

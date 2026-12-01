@@ -81,12 +81,13 @@ export const OurLoveStory = () => {
     <section id="love-story" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
       <div className="text-center max-w-2xl mx-auto">
         <h2 className="font-playfair text-2xl sm:text-3xl font-bold text-white tracking-wide">Our love story</h2>
-        <p className="text-xs uppercase tracking-[0.3em] text-amber-300 mt-2">Harshith’s story</p>
         <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70" />
       </div>
       <article className="rounded-3xl p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-slate-950 via-[#0F4C81]/20 to-slate-950 border border-[#D4AF37]/30 shadow-2xl">
         <CollapsibleStory
           id="harshith-story"
+          eyebrow="Harshith’s story"
+          eyebrowClass="text-amber-300"
           title="How I met your mother"
           titleClass="text-amber-200"
           paragraphs={storyParagraphs}

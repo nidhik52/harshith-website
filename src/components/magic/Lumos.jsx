@@ -49,8 +49,8 @@ const switchTheme = (on, origin, onDone) => {
 // The stag patronus: a stag standing three-quarters towards the viewer, made
 // of glowing blue-white mist. SVG turbulence makes its edges smoke and drift;
 // the displacement grows while it forms and again as it dissolves.
-const STAG_MS = 3400; // whole appearance
-const FADE_AT = 2350; // light starts spreading from the Lumos button
+const STAG_MS = 4000; // whole appearance
+const FADE_AT = 2300; // light starts spreading as the stag begins to dissolve
 
 const ANTLERS = [
   // left beam and tines
@@ -121,7 +121,7 @@ const Stag = () => (
           <animate attributeName="baseFrequency" dur={`${STAG_MS}ms`} values="0.022 0.04;0.03 0.055;0.022 0.04" fill="freeze" />
         </feTurbulence>
         <feDisplacementMap in="SourceGraphic" in2="noise" scale="10" xChannelSelector="R" yChannelSelector="G" result="smoky">
-          <animate attributeName="scale" dur={`${STAG_MS}ms`} keyTimes="0;0.28;0.66;1" values="70;6;6;80" fill="freeze" />
+          <animate attributeName="scale" dur={`${STAG_MS}ms`} keyTimes="0;0.26;0.56;1" values="70;6;6;26" calcMode="spline" keySplines="0.2 0 0.2 1;0 0 1 1;0.4 0 0.6 1" fill="freeze" />
         </feDisplacementMap>
         {/* patchy inner mist: the body thins and thickens like drifting smoke */}
         <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="4" seed="3" result="grain" />
@@ -185,7 +185,7 @@ const motes = Array.from({ length: 26 }, (_, i) => ({
   top: `${22 + ((i * 37) % 60)}%`,
   dx: `${((i * 29) % 90) - 45}px`,
   dy: `${-50 - ((i * 17) % 110)}px`,
-  delay: `${i < 10 ? (i * 60) % 600 : 2200 + ((i * 70) % 900)}ms`
+  delay: `${i < 10 ? (i * 60) % 600 : 2300 + ((i * 83) % 1300)}ms`
 }));
 
 // Expecto Patronum: mist gathers into the stag, it dips its antlers and
@@ -198,7 +198,7 @@ const PatronusOverlay = ({ onFade, onDone }) => {
   });
   useEffect(() => {
     const fade = setTimeout(() => callbacks.current.onFade(), FADE_AT);
-    const done = setTimeout(() => callbacks.current.onDone(), STAG_MS);
+    const done = setTimeout(() => callbacks.current.onDone(), STAG_MS + 120);
     return () => {
       clearTimeout(fade);
       clearTimeout(done);
