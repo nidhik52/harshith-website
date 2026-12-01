@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWedding } from "../context/WeddingContext";
 import {
   Plus,
@@ -21,7 +21,8 @@ import {
 import { HorizontalScroller } from "./HorizontalScroller";
 import { castProtego, evanesco, portkeyTug, usePortkey } from "./magic/spells";
 import {
-  PHOTO_CATEGORIES,
+  galleryCategories,
+  categoryKeyOf,
   MEDIA_LIMITS,
   ACCEPTED_FILE_INPUT,
   mediaKindOf,
@@ -33,7 +34,6 @@ import {
   DuplicatePhotoError
 } from "../services/photoService";
 
-const categories = ["all", ...PHOTO_CATEGORIES];
 
 const REPARO_TILES = Array.from({ length: 9 }, (_, i) => ({
   x: `${((i * 37) % 30) - 15}px`,
@@ -172,7 +172,13 @@ const AddPhotosModal = ({ onClose, origin }) => {
   const { uploadPhoto, addPhoto, notify } = useWedding();
   const panelRef = usePortkey(origin);
   const [mode, setMode] = useState("upload");
-  const [category, setCategory] = useState("Pre Wedding");
+  const { events } = useWedding();
+  const categoryOptions = useMemo(() => galleryCategories(events), [events]);
+  const [category, setCategory] = useState("Pre Wedding"); // a category key
+  // What is stored with the photo: the category's current label, plus the event
+  // it belongs to for ceremony categories (so later renames still match).
+  const chosen = categoryOptions.find((c) => c.key === category) || { key: category, label: category };
+  const categoryFields = { category: chosen.label, ...(chosen.eventId ? { categoryKey: chosen.key } : {}) };
   const [caption, setCaption] = useState("");
   const [title, setTitle] = useState("");
   const [link, setLink] = useState("");
@@ -203,7 +209,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
       try {
         await uploadPhoto(
           item.file,
-          { title: queue.length === 1 && title ? title : undefined, category, caption },
+          { title: queue.length === 1 && title ? title : undefined, ...categoryFields, caption },
           {
             onProgress: (p) => updateItem(item.key, { progress: p }),
             onTask: (task) => updateItem(item.key, { task })
@@ -229,7 +235,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
     setLinkError("");
     setBusy(true);
     try {
-      await addPhoto({ url: link, title, category, caption });
+      await addPhoto({ url: link, title, ...categoryFields, caption });
       onClose();
     } catch (error) {
       setLinkError(error.message);
@@ -274,7 +280,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
           <label className="block">
             <span className="block text-slate-300 font-semibold mb-1">Category</span>
             <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none">
-              {PHOTO_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {categoryOptions.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
             </select>
           </label>
           <label className="block">
@@ -386,7 +392,7 @@ const countLabel = (items) => {
   return parts.join(" · ");
 };
 export const PhotoGallery = () => {
-  const { photos, deletePhoto, currentUser } = useWedding();
+  const { photos, events, deletePhoto, currentUser } = useWedding();
   const isAdmin = currentUser?.role === "admin";
   // Everyone signed in may share photos; guests may remove only their own.
   const canRemove = (photo) => isAdmin || (photo.uploadedBy && photo.uploadedBy === currentUser?.uid);
@@ -401,12 +407,19 @@ export const PhotoGallery = () => {
   // "All Memories" shows one box per category: the category as its heading and
   // its newest photo as the cover (photos arrive newest first). Choosing a
   // category – or clicking its box – shows everything in it.
-  const extraCategories = [...new Set(photos.map((p) => p.category).filter((c) => c && !PHOTO_CATEGORIES.includes(c)))];
-  const categoryBoxes = [...PHOTO_CATEGORIES, ...extraCategories].map((name) => {
-    const items = photos.filter((p) => (p.category || "Lovely Memories") === name);
-    return { name, items, cover: categoryCover(items) };
+  // Ceremony categories (Mehendi, Reception) take their names from the events.
+  const baseCategories = useMemo(() => galleryCategories(events), [events]);
+  const keyOf = (photo) => categoryKeyOf(photo, baseCategories);
+  const extraCategories = [...new Set(photos.map(keyOf))]
+    .filter((k) => !baseCategories.some((c) => c.key === k))
+    .map((k) => ({ key: k, label: k, aliases: [] }));
+  const allCategories = [...baseCategories, ...extraCategories];
+  const labelOf = (key) => allCategories.find((c) => c.key === key)?.label || key;
+  const categoryBoxes = allCategories.map(({ key, label }) => {
+    const items = photos.filter((p) => keyOf(p) === key);
+    return { key, name: label, items, cover: categoryCover(items) };
   });
-  const filteredPhotos = selectedCategory === "all" ? [] : photos.filter((p) => p.category === selectedCategory);
+  const filteredPhotos = selectedCategory === "all" ? [] : photos.filter((p) => keyOf(p) === selectedCategory);
   const openCategory = (name) => {
     setSelectedCategory(name);
     requestAnimationFrame(() => document.getElementById("gallery")?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -456,7 +469,7 @@ export const PhotoGallery = () => {
       )}
 
       <div className="flex space-x-2 overflow-x-auto pb-4 custom-scrollbar" role="tablist" aria-label="Photo categories">
-        {categories.map((cat) => (
+        {[{ key: "all", label: "All Memories" }, ...allCategories].map(({ key: cat, label }) => (
           <button
             key={cat}
             type="button"
@@ -469,19 +482,19 @@ export const PhotoGallery = () => {
                 : "bg-slate-900/80 text-slate-400 hover:text-white border border-slate-800"
             }`}
           >
-            {cat === "all" ? "All Memories" : cat}
+            {label}
           </button>
         ))}
       </div>
 
       {selectedCategory === "all" ? (
         <HorizontalScroller label="Visual memories gallery">
-          {categoryBoxes.map(({ name, items, cover }) => (
+          {categoryBoxes.map(({ key, name, items, cover }) => (
             <button
-              key={name}
+              key={key}
               type="button"
               data-testid="category-box"
-              onClick={() => openCategory(name)}
+              onClick={() => openCategory(key)}
               aria-label={`Open ${name}${items.length ? `, ${countLabel(items)}` : ", no memories yet"}`}
               className="leviosa flex-shrink-0 w-[min(300px,80vw)] sm:w-[340px] snap-start group relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-[#D4AF37]/50 shadow-xl transition-all duration-300 flex flex-col text-left"
             >
@@ -547,7 +560,7 @@ export const PhotoGallery = () => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity pointer-events-none" />
                 <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-[10px] font-bold text-amber-300 border border-amber-500/30">
-                  {photo.category}
+                  {labelOf(keyOf(photo))}
                 </div>
                 <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-xl bg-slate-950/80 text-white">
                   <Maximize2 className="w-4 h-4" />
@@ -594,7 +607,7 @@ export const PhotoGallery = () => {
               <GalleryImage photo={activePhoto} alt={activePhoto.title} eager controls className={mediaKindOf(activePhoto) === "image" ? "watercolor-memory max-h-[70vh] w-auto object-contain" : "max-h-[70vh] w-full object-contain bg-black"} />
             </div>
             <div className="p-6 bg-slate-900 text-center space-y-2">
-              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">{activePhoto.category}</span>
+              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">{labelOf(keyOf(activePhoto))}</span>
               <h3 className="font-playfair text-2xl font-bold text-white">{activePhoto.title}</h3>
               {activePhoto.caption && <p className="text-xs text-slate-300 max-w-lg mx-auto">{activePhoto.caption}</p>}
               <DownloadButton photo={activePhoto} className="justify-center px-4 py-2 rounded-xl border border-amber-500/40 bg-slate-950" />

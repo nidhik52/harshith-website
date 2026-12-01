@@ -263,13 +263,14 @@ const main = async () => {
       const boxes = guest.getByTestId("category-box");
       const headings = await boxes.locator("h4").allTextContents();
       assert.deepEqual(headings.slice(0, 9), [
-        "Card", "Childhood Memories", "Pre Wedding", "Mehendi", "Haldi", "Phool Muddi", "Marriage", "The Grand Reception", "Lovely Memories"
+        "Card", "Childhood Memories", "Pre Wedding", "Mehendi Ceremony", "Haldi", "Phool Muddi", "Marriage", "Grand Wedding Reception", "Lovely Memories"
       ]);
       assert.equal(new Set(headings).size, headings.length, "each category appears once");
       const preWedding = boxes.filter({ has: guest.getByRole("heading", { name: /^pre wedding$/i }) });
       assert.equal(await preWedding.locator("img").count(), 1, "Pre Wedding has a cover photo");
       assert.match(await preWedding.textContent(), /\d+ photos?/);
-      const mehendi = boxes.filter({ has: guest.getByRole("heading", { name: /^mehendi$/i }) });
+      // Ceremony categories carry the exact event names from Admin Suite → Event Details.
+      const mehendi = boxes.filter({ has: guest.getByRole("heading", { name: /^mehendi ceremony$/i }) });
       assert.match(await mehendi.textContent(), /no memories yet/i);
       await preWedding.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await guest.waitForTimeout(500);
@@ -365,6 +366,40 @@ const main = async () => {
 
     await step("the ceremonies section has its heading", async () => {
       await guest.locator("#ceremonies").getByRole("heading", { level: 2, name: /wedding ceremonies/i }).waitFor();
+    });
+
+    await step("the Grand Reception is a daytime event; old evening labels are corrected for everyone", async () => {
+      const url = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/${DATABASE}/documents/events/evt-reception`;
+      const owner = { Authorization: "Bearer owner", "Content-Type": "application/json" };
+      const read = async () => (await (await fetch(url, { headers: owner })).json()).fields || {};
+      // Simulate a project seeded with the old default labels.
+      const res = await fetch(`${url}?updateMask.fieldPaths=badge&updateMask.fieldPaths=day`, {
+        method: "PATCH",
+        headers: owner,
+        body: JSON.stringify({ fields: { badge: { stringValue: "Evening Gala" }, day: { stringValue: "Day 6 - Evening" } } })
+      });
+      assert.equal(res.status, 200);
+      await admin.reload();
+      let fields = {};
+      for (let i = 0; i < 40; i++) {
+        fields = await read();
+        if (fields.day?.stringValue === "Day 6 - Morning") break;
+        await admin.waitForTimeout(250);
+      }
+      assert.equal(fields.badge?.stringValue, "Grand Celebration");
+      assert.equal(fields.day?.stringValue, "Day 6 - Morning");
+      // Guests see it live.
+      const card = guest.locator("#ceremonies").getByText("Day 6 - Morning");
+      await card.waitFor({ timeout: 10000 });
+      assert.equal(await guest.locator("#ceremonies").getByText(/evening gala/i).count(), 0);
+      // Back to the portal view the following steps expect.
+      await admin.getByRole("button", { name: /^(admin suite|view portal)$/i }).waitFor({ timeout: 20000 });
+      await admin.waitForTimeout(500);
+      const toPortal = admin.getByRole("button", { name: /^view portal$/i });
+      if (await toPortal.isVisible()) {
+        await toPortal.click();
+        await admin.getByRole("button", { name: /^admin suite$/i }).waitFor();
+      }
     });
 
     await step("event map links are clean Google Maps links", async () => {
@@ -643,6 +678,10 @@ const main = async () => {
       assert.ok((await track.evaluate((el) => el.scrollLeft)) > 0, "events rail scrolls on mobile");
       assert.equal(await mobile.getByRole("button", { name: /scroll wedding events right/i }).isVisible(), false, "no arrow buttons on mobile");
       await mobile.screenshot({ path: join(SHOTS, "04-guest-mobile.png") });
+      // Royal Pangath on a phone: artwork on top, text below, nothing overlapping.
+      await mobile.locator("#feast h2").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await mobile.waitForTimeout(500);
+      await mobile.screenshot({ path: join(SHOTS, "04b-pangath-mobile.png") });
     });
 
     await step("accessibility audit (axe-core, WCAG 2 A/AA): no critical issues", async () => {
@@ -670,6 +709,17 @@ const main = async () => {
       await guestCtx.setOffline(false);
       await guest.evaluate(() => window.dispatchEvent(new Event("online")));
       await guest.getByText(/you're offline/i).waitFor({ state: "detached", timeout: 10000 });
+    });
+
+    await step("phone-width top bar: the Admin Suite button never covers the couple's name", async () => {
+      await admin.setViewportSize({ width: 390, height: 844 });
+      await admin.evaluate(() => window.scrollTo(0, 0));
+      await admin.waitForTimeout(300);
+      const btn = await admin.getByRole("button", { name: /^(admin suite|view portal)$/i }).boundingBox();
+      const name = await admin.locator("header a").first().boundingBox();
+      assert.ok(name.x + name.width <= btn.x + 1, `name (${Math.round(name.x + name.width)}) runs under the button (${Math.round(btn.x)})`);
+      await admin.screenshot({ path: join(SHOTS, "04c-admin-header-mobile.png"), clip: { x: 0, y: 0, width: 390, height: 140 } });
+      await admin.setViewportSize({ width: 1280, height: 860 });
     });
 
     await step("no runtime errors in the browser console", async () => {

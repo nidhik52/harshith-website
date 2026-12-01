@@ -75,6 +75,33 @@ export const EventDetailsEditor = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
+                      <label htmlFor={`evt-badge-${evt.id}`} className="block text-slate-400 font-medium mb-1">Label (on the picture)</label>
+                      <input
+                        id={`evt-badge-${evt.id}`}
+                        type="text"
+                        maxLength={60}
+                        value={editForm.badge || ""}
+                        onChange={(e) => setEditForm({ ...editForm, badge: e.target.value })}
+                        placeholder="e.g. Grand Celebration"
+                        className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`evt-day-${evt.id}`} className="block text-slate-400 font-medium mb-1">Day</label>
+                      <input
+                        id={`evt-day-${evt.id}`}
+                        type="text"
+                        maxLength={60}
+                        value={editForm.day || ""}
+                        onChange={(e) => setEditForm({ ...editForm, day: e.target.value })}
+                        placeholder="e.g. Day 6 - Morning"
+                        className="w-full px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
                       <label className="block text-slate-400 font-medium mb-1">Date</label>
                       <input
                         type="text"

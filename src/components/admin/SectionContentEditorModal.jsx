@@ -258,6 +258,31 @@ export const SectionContentEditorModal = ({ isOpen, onClose, initialSection = "o
                       </span>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <label htmlFor={`draft-badge-${evt.id}`} className="text-slate-400 block mb-0.5">Label (on the picture)</label>
+                        <input
+                          id={`draft-badge-${evt.id}`}
+                          type="text"
+                          maxLength={60}
+                          value={evt.badge || ""}
+                          onChange={(e) => updateEventDraft(index, "badge", e.target.value)}
+                          className="w-full p-2 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor={`draft-day-${evt.id}`} className="text-slate-400 block mb-0.5">Day</label>
+                        <input
+                          id={`draft-day-${evt.id}`}
+                          type="text"
+                          maxLength={60}
+                          value={evt.day || ""}
+                          onChange={(e) => updateEventDraft(index, "day", e.target.value)}
+                          className="w-full p-2 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                        />
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                       <div>
                         <label className="text-slate-400 block mb-0.5">Date</label>
