@@ -105,7 +105,7 @@ export const GoldenSnitch = () => {
 
     function chase() {
       if (cancelled) return;
-      if (document.hidden || document.querySelector("[aria-modal='true']")) {
+      if (document.hidden || document.querySelector("[aria-modal='true'], [data-testid='patronus']")) {
         schedule(8000);
         return;
       }

@@ -383,6 +383,25 @@ const main = async () => {
       assert.equal(clamp, 4, `collapsed story shows ${clamp} lines`);
     });
 
+    await step("each story has its own Listen button; starting one pauses the other", async () => {
+      assert.equal(await guest.getByRole("button", { name: /listen to our story/i }).count(), 0, "the old shared button is gone");
+      const harshith = guest.getByRole("button", { name: /^listen: how i met your mother/i });
+      const nidhi = guest.getByRole("button", { name: /^listen: my side of the story/i });
+      await nidhi.scrollIntoViewIfNeeded();
+      for (const src of ["/our-love-story.mp3", "/nidhi-story.mp3"]) {
+        const ok = await guest.evaluate((u) => fetch(u, { method: "HEAD" }).then((r) => r.ok && r.headers.get("content-type").includes("audio")), src);
+        assert.equal(ok, true, `${src} is served`);
+      }
+      await nidhi.click();
+      const nidhiPause = guest.getByRole("button", { name: /^pause: my side of the story/i });
+      await nidhiPause.waitFor({ timeout: 8000 });
+      await harshith.click();
+      await guest.getByRole("button", { name: /^pause: how i met your mother/i }).waitFor({ timeout: 8000 });
+      await guest.getByRole("button", { name: /^resume: my side of the story/i }).waitFor({ timeout: 3000 });
+      await guest.getByRole("button", { name: /^pause: how i met your mother/i }).click();
+      await guest.getByRole("button", { name: /^resume: how i met your mother/i }).waitFor();
+    });
+
     await step("horizontal rails scroll with the arrow controls (events, memories, pangath, rituals)", async () => {
       for (const label of ["Wedding events", "Visual memories gallery", "Royal Pangath dishes", "Sacred rituals"]) {
         const track = guest.getByRole("region", { name: label });
@@ -456,12 +475,15 @@ const main = async () => {
       assert.equal(await guest.locator("canvas.wand-trail").evaluate((el) => getComputedStyle(el).pointerEvents), "none");
     });
 
-    await step("Lumos: light spreads from the button and the site turns light (no patronus); Nox returns to dark", async () => {
+    await step("Lumos: patronus runs, site turns light; Nox returns to dark", async () => {
       await guest.evaluate(() => window.scrollTo(0, 0));
       const lumos = guest.getByRole("button", { name: /lumos: switch to light mode/i });
       await lumos.click();
+      await guest.getByTestId("patronus").waitFor();
+      await guest.waitForTimeout(900);
+      await guest.screenshot({ path: join(SHOTS, "08-patronus.png") });
       await guest.waitForFunction(() => document.documentElement.classList.contains("lumos"), null, { timeout: 4000 });
-      assert.equal(await guest.locator(".patronus-layer, [data-testid=patronus]").count(), 0, "no stag animation");
+      await guest.getByTestId("patronus").waitFor({ state: "detached", timeout: 4000 });
       const bg = await guest.evaluate(() => getComputedStyle(document.body).backgroundColor);
       const [r, g, b] = bg.match(/\d+/g).map(Number);
       // Cream / golden parchment, never plain white.

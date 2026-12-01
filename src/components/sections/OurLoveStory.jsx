@@ -1,5 +1,6 @@
-import React, { useRef, useState } from "react";
-import { Lock, LockOpen, Pause, Volume2 } from "lucide-react";
+import React, { useState } from "react";
+import { Lock, LockOpen } from "lucide-react";
+import { StoryListen } from "./StoryListen";
 
 const storyParagraphs = [
   "Kids, if you ask your grandparents, they’ll tell you the story of how Nidhi and I met begins with a classic, time-tested institution: the Indian arranged marriage setup. Specifically, a profile forwarded by a relative from my dad’s side—because as it turned out, your mom and I were already very distantly related.",
@@ -29,7 +30,7 @@ const nidhiStoryParagraphs = [
 ];
 
 // Shows roughly the first four lines of a story with a Read more / Read less toggle.
-const CollapsibleStory = ({ id, eyebrow, eyebrowClass, title, titleClass, paragraphs, accentClass }) => {
+const CollapsibleStory = ({ id, eyebrow, eyebrowClass, title, titleClass, paragraphs, accentClass, audioSrc }) => {
   const [expanded, setExpanded] = useState(false);
   const contentId = `${id}-content`;
 
@@ -46,6 +47,7 @@ const CollapsibleStory = ({ id, eyebrow, eyebrowClass, title, titleClass, paragr
     <div id={id} className="max-w-4xl mx-auto space-y-5 text-sm sm:text-base text-slate-200/90 leading-8 scroll-mt-40">
       {eyebrow && <p className={`text-xs uppercase tracking-[0.3em] ${eyebrowClass}`}>{eyebrow}</p>}
       <h3 className={`font-playfair text-2xl sm:text-3xl ${titleClass}`}>{title}</h3>
+      {audioSrc && <StoryListen storyId={id} title={title} src={audioSrc} buttonClass={accentClass} />}
       <div id={contentId} className={`story-body ${expanded ? "is-expanded" : "is-collapsed"}`}>
         {expanded ? (
           <div className="space-y-5 story-unfurl">
@@ -75,52 +77,12 @@ const CollapsibleStory = ({ id, eyebrow, eyebrowClass, title, titleClass, paragr
 };
 
 export const OurLoveStory = () => {
-  const audioRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [audioError, setAudioError] = useState("");
-
-  const toggleStoryAudio = async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    if (!audio.paused) {
-      audio.pause();
-      return;
-    }
-
-    try {
-      await audio.play();
-      setAudioError("");
-    } catch {
-      setAudioError("The story audio could not be played. Please try again.");
-    }
-  };
-
   return (
     <section id="love-story" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
       <div className="text-center max-w-2xl mx-auto">
         <h2 className="font-playfair text-2xl sm:text-3xl font-bold text-white tracking-wide">Our love story</h2>
         <p className="text-xs uppercase tracking-[0.3em] text-amber-300 mt-2">Harshith’s story</p>
         <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto mt-2 opacity-70" />
-        <button
-          type="button"
-          onClick={toggleStoryAudio}
-          aria-label={isPlaying ? "Pause our story" : "Listen to our story"}
-          className="mt-5 inline-flex items-center gap-2 rounded-full border border-amber-400/50 bg-slate-900/80 px-5 py-2.5 text-sm font-semibold text-amber-200 shadow-lg transition-colors hover:bg-slate-800 hover:text-white"
-        >
-          {isPlaying ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          <span>{isPlaying ? "Pause our story" : "Listen to our story"}</span>
-        </button>
-        <audio
-          ref={audioRef}
-          src="/our-love-story.mp3"
-          preload="none"
-          onPlay={() => setIsPlaying(true)}
-          onPause={() => setIsPlaying(false)}
-          onEnded={() => setIsPlaying(false)}
-          onError={() => setAudioError("The story audio could not be loaded.")}
-        />
-        {audioError && <p role="alert" className="mt-2 text-xs text-red-300">{audioError}</p>}
       </div>
       <article className="rounded-3xl p-6 sm:p-10 lg:p-12 bg-gradient-to-br from-slate-950 via-[#0F4C81]/20 to-slate-950 border border-[#D4AF37]/30 shadow-2xl">
         <CollapsibleStory
@@ -128,6 +90,7 @@ export const OurLoveStory = () => {
           title="How I met your mother"
           titleClass="text-amber-200"
           paragraphs={storyParagraphs}
+          audioSrc="/our-love-story.mp3"
           accentClass="border-amber-400/50 bg-slate-900/80 text-amber-200 hover:bg-slate-800 hover:text-white"
         />
       </article>
@@ -139,6 +102,7 @@ export const OurLoveStory = () => {
           title="My Side of the Story"
           titleClass="text-emerald-200"
           paragraphs={nidhiStoryParagraphs}
+          audioSrc="/nidhi-story.mp3"
           accentClass="border-emerald-400/50 bg-slate-900/80 text-emerald-200 hover:bg-slate-800 hover:text-white"
         />
       </article>
