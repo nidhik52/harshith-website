@@ -383,6 +383,11 @@ const main = async () => {
         headers: owner,
         body: JSON.stringify({ fields: { ceremonyPhotosAdded: { booleanValue: false } } })
       });
+      // Even before any admin opens the site, guests see the ceremony picture in that category.
+      await showCategory(guest, "Grand Wedding Reception");
+      await guest.getByTestId("gallery-card").filter({ hasText: "Grand Wedding Reception" }).locator("img").waitFor({ timeout: 10000 });
+      assert.equal(await guest.getByTestId("gallery-card").filter({ hasText: "Grand Wedding Reception" }).getByRole("button", { name: /remove/i }).count(), 0);
+      await showCategory(guest, "All Memories");
       // ...and with the old default labels.
       const res = await fetch(`${url}?updateMask.fieldPaths=badge&updateMask.fieldPaths=day`, {
         method: "PATCH",

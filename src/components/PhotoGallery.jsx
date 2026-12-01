@@ -392,10 +392,10 @@ const countLabel = (items) => {
   return parts.join(" · ");
 };
 export const PhotoGallery = () => {
-  const { photos, events, deletePhoto, currentUser } = useWedding();
+  const { photos: storedPhotos, events, deletePhoto, currentUser } = useWedding();
   const isAdmin = currentUser?.role === "admin";
   // Everyone signed in may share photos; guests may remove only their own.
-  const canRemove = (photo) => isAdmin || (photo.uploadedBy && photo.uploadedBy === currentUser?.uid);
+  const canRemove = (photo) => !photo.fromCeremony && (isAdmin || (photo.uploadedBy && photo.uploadedBy === currentUser?.uid));
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [activePhoto, setActivePhoto] = useState(null);
   const [lightboxOrigin, setLightboxOrigin] = useState(null);
@@ -410,6 +410,26 @@ export const PhotoGallery = () => {
   // Ceremony categories (Mehendi, Reception) take their names from the events.
   const baseCategories = useMemo(() => galleryCategories(events), [events]);
   const keyOf = (photo) => categoryKeyOf(photo, baseCategories);
+  // A ceremony category (Mehendi, Reception) with nothing in it yet shows that
+  // event's own picture from the Ceremonies section, so it is never empty. It is
+  // read-only and disappears once real memories are added to the category.
+  const photos = useMemo(() => {
+    const fallbacks = baseCategories
+      .filter((c) => c.eventId && !storedPhotos.some((p) => categoryKeyOf(p, baseCategories) === c.key))
+      .map((c) => ({ c, event: events.find((e) => e.id === c.eventId) }))
+      .filter(({ event }) => event?.coverImage)
+      .map(({ c, event }) => ({
+        id: `event-cover-${event.id}`,
+        title: event.name || c.label,
+        category: c.label,
+        categoryKey: c.key,
+        url: event.coverImage,
+        source: "url",
+        caption: event.badge ? `${event.badge}${event.date ? ` · ${event.date}` : ""}` : event.date || "",
+        fromCeremony: true
+      }));
+    return [...storedPhotos, ...fallbacks];
+  }, [storedPhotos, events, baseCategories]);
   const extraCategories = [...new Set(photos.map(keyOf))]
     .filter((k) => !baseCategories.some((c) => c.key === k))
     .map((k) => ({ key: k, label: k, aliases: [] }));

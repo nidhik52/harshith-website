@@ -1,17 +1,31 @@
-# Manual deployment to Firebase Hosting + Security Rules.
-# Requires (Settings → Secrets and variables → Actions):
-#   Secrets:   FIREBASE_SERVICE_ACCOUNT  (JSON key of a deploy-only service account)
-#              ADMIN_EMAILS              (comma-separated bootstrap admin e-mails)
-#   Variables: VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+# Deploys to Firebase (Cloud Function, Hosting, Firestore and Storage rules)
+# after every change lands on main, and on demand (Actions → Deploy → Run).
+#
+# Authentication is keyless: GitHub's own OIDC token is exchanged for
+# short-lived Google credentials (Workload Identity Federation), so no
+# service-account key is stored anywhere. One-time setup: run
+# scripts/setup-github-deploy.sh in Google Cloud Shell, then add in GitHub
+# (Settings → Secrets and variables → Actions):
+#   Variables: GCP_WIF_PROVIDER, GCP_DEPLOY_SA            (printed by the script)
+#              VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
 #              VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID,
-#              VITE_FIRESTORE_DATABASE_ID (e.g. "database"; must match firebase.json)
-name: Deploy to Firebase
+#              VITE_FIRESTORE_DATABASE_ID                (same values as .env.local)
+#   Secret:    ADMIN_EMAILS                              (same as .env.local)
+name: Deploy
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  id-token: write
+
+# One deploy at a time; a newer merge waits for the running deploy to finish.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -25,7 +39,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Generate Security Rules
+      - name: Generate Security Rules and function settings
         run: node scripts/build-rules.mjs --require-admin
         env:
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
@@ -40,8 +54,10 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_FIRESTORE_DATABASE_ID: ${{ vars.VITE_FIRESTORE_DATABASE_ID }}
-      - uses: google-github-actions/auth@v2
+      - name: Sign in to Google Cloud (keyless)
+        uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-      - name: Deploy functions + hosting + rules
-        run: npx firebase deploy --only functions,hosting,firestore,storage --project harshith-nidhi-wedding --non-interactive
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - name: Deploy function, hosting and rules
+        run: npx firebase deploy --only functions,hosting,firestore,storage --project harshith-nidhi-wedding --non-interactive --force

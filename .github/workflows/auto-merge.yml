@@ -1,0 +1,45 @@
+# Merges Claude's pull requests automatically once their tests pass, then
+# starts the deploy. Only pull requests that come from the
+# nidhik52/harshith-website fork, from a branch named claude/…, opened by
+# nidhik52 are merged, and only the exact commit the tests ran on. Anything
+# else still needs a person to review and merge it.
+name: Auto-merge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == 'nidhik52/harshith-website' &&
+      startsWith(github.event.workflow_run.head_branch, 'claude/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge the tested pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/pulls?state=open&head=nidhik52:$BRANCH" \
+            --jq '[.[] | select(.user.login == "nidhik52" and .head.sha == env.SHA and .base.ref == "main")][0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "No open pull request from nidhik52:$BRANCH at the tested commit – nothing to merge."
+            exit 0
+          fi
+          echo "Merging pull request #$pr (tested commit $SHA)"
+          gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=merge -f sha="$SHA" --jq .message
+          # A merge made with the workflow token does not trigger push workflows,
+          # so start the deploy explicitly.
+          gh workflow run deploy.yml --repo "$REPO" --ref main
