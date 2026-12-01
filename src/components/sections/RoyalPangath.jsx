@@ -25,7 +25,7 @@ export const RoyalPangath = () => {
     <section id="feast" className="py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
       {/* Section Header */}
       <div className="text-center max-w-2xl mx-auto">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[#D4AF37] text-xs font-semibold uppercase tracking-wider mb-2">
+        <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[#D4AF37] text-xs font-semibold uppercase tracking-wider mb-2">
           <Utensils className="w-3.5 h-3.5 text-amber-400" />
           <span>GSB Culinary Heritage • Traditional Feast</span>
         </div>
@@ -50,37 +50,28 @@ export const RoyalPangath = () => {
         })}
         className="leviosa relative rounded-3xl overflow-hidden border border-amber-500/40 bg-slate-900/90 shadow-2xl group cursor-pointer hover:border-amber-400 transition-all duration-300"
       >
-        <div className="h-56 sm:h-72 md:h-88 lg:h-96 w-full overflow-hidden relative">
+        <div className="h-48 sm:h-72 md:h-88 lg:h-96 w-full overflow-hidden relative">
           <img
             src="/gsb-royal-pangath-watercolor.jpg"
             alt="Royal Pangath Traditional GSB Wedding Banquet"
             className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
-          
-          <div className="absolute top-3 right-3 px-3 py-1.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-amber-400/40 text-xs font-semibold text-amber-300 flex items-center gap-1.5 shadow-lg">
-            <Maximize2 className="w-3.5 h-3.5" />
-            <span>Click to View Artwork</span>
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent"></div>
+          <div className="absolute top-3 right-3 p-2 rounded-full bg-slate-950/75 backdrop-blur-md border border-amber-400/40 text-amber-300 shadow-lg" aria-hidden="true">
+            <Maximize2 className="w-4 h-4" />
           </div>
-
-          <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3">
-            <div className="space-y-1.5 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-amber-400/50 text-[11px] font-bold text-amber-300">
-                <Utensils className="w-3.5 h-3.5 text-amber-400" />
-                <span>Sacred Banana Leaf Banquet (ಪವಿತ್ರ ಬಾಳೆಯ ಎಲೆ ಭೋಜನ)</span>
-              </div>
-              <h3 className="font-playfair text-xl sm:text-2xl lg:text-3xl font-bold text-white drop-shadow-md">
-                The Authentic GSB Konkani Pangath Spread
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed line-clamp-2 sm:line-clamp-none">
-                Served in long ceremonial rows on fresh green plantain banana leaves with steaming hot red rice, dollops of pure cow's ghee, and our authentic nine-course coastal delicacies.
-              </p>
-            </div>
-            
-            <div className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 backdrop-blur-md border border-amber-400/50 text-amber-300 text-xs font-semibold whitespace-nowrap flex items-center gap-1.5">
-              <span>🍃</span>
-              <span>All 9 Sacred Courses</span>
-            </div>
+        </div>
+        {/* Text sits below the artwork, so nothing overlaps on small screens */}
+        <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="text-[11px] uppercase tracking-wider font-bold text-amber-400">Sacred banana leaf banquet</div>
+            <h3 className="font-playfair text-xl sm:text-2xl lg:text-3xl font-bold text-white">The Authentic GSB Konkani Pangath Spread</h3>
+            <p className="text-xs sm:text-sm text-slate-300/90 leading-relaxed">
+              Nine coastal courses on fresh plantain leaves, with hot red rice and pure ghee.
+            </p>
+          </div>
+          <div className="self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-300 text-xs font-semibold whitespace-nowrap">
+            View all 9 courses
           </div>
         </div>
       </div>
@@ -119,11 +110,8 @@ export const RoyalPangath = () => {
               <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-amber-400/40 text-[10px] font-bold text-amber-300">
                 {dish.tag}
               </div>
-              <div className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-950/80 backdrop-blur-md text-slate-300 group-hover:text-amber-300 transition-colors">
+              <div className="hidden sm:block absolute top-2 right-2 p-1.5 rounded-full bg-slate-950/80 backdrop-blur-md text-slate-300 group-hover:text-amber-300 transition-colors">
                 <Maximize2 className="w-3.5 h-3.5" />
-              </div>
-              <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-950/85 backdrop-blur-sm border border-slate-700/50 text-[11px] font-medium text-white">
-                {dish.kannada}
               </div>
             </button>
 
@@ -132,10 +120,11 @@ export const RoyalPangath = () => {
                 <div className="text-[10px] uppercase font-bold text-amber-400 tracking-wider mb-1">
                   {dish.category}
                 </div>
-                <h4 className="font-playfair text-lg font-bold text-white mb-1.5 group-hover:text-amber-300 transition-colors">
+                <h4 className="font-playfair text-lg font-bold text-white group-hover:text-amber-300 transition-colors">
                   {dish.name}
                 </h4>
-                <p className="text-xs text-slate-300/85 leading-relaxed">{dish.desc}</p>
+                {dish.kannada && <div className="text-[11px] text-slate-400 mb-1.5">{dish.kannada}</div>}
+                <p className="text-xs text-slate-300/85 leading-relaxed line-clamp-3">{dish.desc}</p>
               </div>
 
               <div className="mt-4 pt-2 border-t border-slate-800 text-[11px] text-emerald-400 font-medium flex items-center justify-between">

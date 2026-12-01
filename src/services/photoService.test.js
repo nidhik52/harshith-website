@@ -10,7 +10,9 @@ import {
   MAX_UPLOAD_BYTES,
   MEDIA_LIMITS,
   mediaInfo,
-  mediaKindOf
+  mediaKindOf,
+  galleryCategories,
+  categoryKeyOf
 } from "./photoService";
 
 const file = (name, type, size) => {
@@ -60,6 +62,28 @@ describe("videos and audio", () => {
     expect(hash).toMatch(/^s1-[0-9a-f]{64}$/);
     expect(spy).not.toHaveBeenCalled();
     expect(await hashFile(big)).toBe(hash);
+  });
+});
+
+describe("gallery categories", () => {
+  const events = [
+    { id: "evt-mehendi", name: "Mehendi Ceremony" },
+    { id: "evt-reception", name: "Grand Wedding Reception" }
+  ];
+  it("names the ceremony categories exactly like the events, in order", () => {
+    expect(galleryCategories(events).map((c) => c.label)).toEqual([
+      "Card", "Childhood Memories", "Pre Wedding", "Mehendi Ceremony", "Haldi", "Phool Muddi", "Marriage", "Grand Wedding Reception", "Lovely Memories"
+    ]);
+    // Before the events exist, a sensible fallback name is used.
+    expect(galleryCategories([]).map((c) => c.label)).toContain("Mehendi");
+  });
+  it("follows an event rename and still finds older photos", () => {
+    const renamed = galleryCategories([{ id: "evt-reception", name: "Reception Lunch" }]);
+    expect(categoryKeyOf({ category: "Grand Wedding Reception", categoryKey: "evt-reception" }, renamed)).toBe("evt-reception");
+    expect(categoryKeyOf({ category: "The Grand Reception" }, renamed)).toBe("evt-reception");
+    expect(categoryKeyOf({ category: "Haldi" }, renamed)).toBe("Haldi");
+    expect(categoryKeyOf({}, renamed)).toBe("Lovely Memories");
+    expect(categoryKeyOf({ category: "Something Else" }, renamed)).toBe("Something Else");
   });
 });
 

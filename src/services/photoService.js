@@ -74,11 +74,45 @@ export const PHOTO_CATEGORIES = [
   "Card",
   "Childhood Memories",
   "Pre Wedding",
+  "Mehendi",
   "Haldi",
   "Phool Muddi",
   "Marriage",
+  "The Grand Reception",
   "Lovely Memories"
 ];
+
+// Gallery categories in display order. The ceremony ones are tied to an event
+// and always show that event's current name from Admin Suite → Event Details
+// (e.g. "Mehendi Ceremony", "Grand Wedding Reception"); `fallback` is the name
+// used before the event exists, and older photos filed under it still match.
+export const GALLERY_CATEGORY_SLOTS = [
+  { key: "Card" },
+  { key: "Childhood Memories" },
+  { key: "Pre Wedding" },
+  { key: "evt-mehendi", eventId: "evt-mehendi", fallback: "Mehendi" },
+  { key: "Haldi" },
+  { key: "Phool Muddi" },
+  { key: "Marriage" },
+  { key: "evt-reception", eventId: "evt-reception", fallback: "The Grand Reception" },
+  { key: "Lovely Memories" }
+];
+
+/** [{ key, label, eventId?, aliases }] using the live event names. */
+export const galleryCategories = (events = []) =>
+  GALLERY_CATEGORY_SLOTS.map((slot) => {
+    if (!slot.eventId) return { key: slot.key, label: slot.key, aliases: [] };
+    const name = String(events.find((e) => e.id === slot.eventId)?.name || "").trim();
+    return { key: slot.key, eventId: slot.eventId, label: name || slot.fallback, aliases: [slot.fallback] };
+  });
+
+/** Which category a gallery item belongs to (a key from galleryCategories, or its own label). */
+export const categoryKeyOf = (photo, categories) => {
+  if (photo?.categoryKey && categories.some((c) => c.key === photo.categoryKey)) return photo.categoryKey;
+  const label = photo?.category || "Lovely Memories";
+  const hit = categories.find((c) => c.label === label || c.aliases.includes(label));
+  return hit ? hit.key : label;
+};
 
 export const validateMediaFile = (file) => {
   if (!file) return "Please choose a photo, video or audio file to upload.";
@@ -155,7 +189,7 @@ export class DuplicatePhotoError extends Error {
  */
 export const uploadPhoto = async (
   { db, storage },
-  { file, title, category, caption, uploadedBy, uploaderName },
+  { file, title, category, categoryKey, caption, uploadedBy, uploaderName },
   { onProgress, onTask } = {}
 ) => {
   const problem = validateMediaFile(file);
@@ -195,6 +229,7 @@ export const uploadPhoto = async (
     const photo = sanitize({
       title: String(title || file.name.replace(/\.[^.]+$/, "")).trim().slice(0, 140),
       category: category || "Lovely Memories",
+      ...(categoryKey ? { categoryKey: String(categoryKey).slice(0, 80) } : {}),
       caption: String(caption || "").trim().slice(0, 500),
       source: "storage",
       url,
@@ -263,13 +298,14 @@ export const isSafeHttpUrl = (value) => {
 };
 
 // Builds the Firestore record for a photo that is referenced by link.
-export const buildLinkPhoto = ({ url, title, category, caption }) => {
+export const buildLinkPhoto = ({ url, title, category, categoryKey, caption }) => {
   const trimmed = String(url || "").trim();
   if (!isSafeHttpUrl(trimmed)) throw new Error("Please enter a valid http(s) image or Google Drive link.");
   const drive = parseDriveLink(trimmed);
   const base = {
     title: String(title || "").trim().slice(0, 140) || "Untitled memory",
     category: category || "Lovely Memories",
+    ...(categoryKey ? { categoryKey: String(categoryKey).slice(0, 80) } : {}),
     caption: String(caption || "").trim().slice(0, 500)
   };
   if (drive) {

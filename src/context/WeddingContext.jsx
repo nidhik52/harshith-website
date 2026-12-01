@@ -417,6 +417,22 @@ export const WeddingProvider = ({ children }) => {
     return guard(() => saveOrderedCollection(db, COL.events, next, dbEvents));
   };
 
+  // One-time content fix: the Grand Reception starts at 11:00 AM, but older
+  // copies of the default content label it "Evening Gala" / "Day 6 - Evening".
+  // When an admin is signed in, replace exactly those stale defaults (anything
+  // an admin typed themselves is left alone).
+  const receptionFixed = useRef(false);
+  useEffect(() => {
+    if (receptionFixed.current || currentUser?.role !== "admin" || !db) return;
+    const stale = dbEvents.find((e) => e.id === "evt-reception" && (e.badge === "Evening Gala" || e.day === "Day 6 - Evening"));
+    if (!stale) return;
+    receptionFixed.current = true;
+    const patch = {};
+    if (stale.badge === "Evening Gala") patch.badge = "Grand Celebration";
+    if (stale.day === "Day 6 - Evening") patch.day = "Day 6 - Morning";
+    upsertDoc(db, COL.events, stale.id, patch).catch((error) => console.warn("Reception labels not updated", error));
+  }, [currentUser?.role, db, dbEvents]);
+
   const updateEvent = (id, fields) => {
     const { id: _id, createdAtMs: _c, ...rest } = fields;
     return guard(() => upsertDoc(db, COL.events, id, rest), { success: "Event updated." });

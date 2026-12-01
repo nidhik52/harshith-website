@@ -102,20 +102,20 @@ export const Navbar = ({ onOpenInviteCard }) => {
         <div className="flex items-center justify-between h-16 sm:h-18">
           
           {/* Brand Emblem, Couple Title & Admin Badge */}
-          <div className="flex items-center gap-3">
-            <a href="#" className="flex items-center gap-2.5 group">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <a href="#" className="flex items-center gap-2.5 group min-w-0">
               <img 
                 src="/wedding-logo.png" 
                 alt="Nidhi & Harshith Wedding Celebration" 
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border-2 border-[#D4AF37]/70 shadow-md group-hover:scale-105 transition-transform" 
+                className="w-10 h-10 sm:w-11 sm:h-11 flex-shrink-0 rounded-full object-cover border-2 border-[#D4AF37]/70 shadow-md group-hover:scale-105 transition-transform" 
               />
-              <div>
-                <div className="font-playfair text-base sm:text-lg font-bold text-white flex items-center gap-1.5 tracking-wide">
+              <div className="min-w-0">
+                <div className="font-playfair text-base sm:text-lg font-bold text-white flex items-center gap-1.5 tracking-wide whitespace-nowrap">
                   <span>Harshith</span>
                   <span className="text-amber-300 font-serif font-light text-base">&</span>
                   <span>Nidhi</span>
                 </div>
-                <div className="text-[10px] text-amber-300/90 font-serif tracking-wider">
+                <div className="hidden sm:block text-[10px] text-amber-300/90 font-serif tracking-wider">
                   "Where the River Meets the Sea"
                 </div>
               </div>
@@ -131,7 +131,7 @@ export const Navbar = ({ onOpenInviteCard }) => {
           </div>
 
           {/* Controls Right - Cleanly Centered & Aligned */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 pl-2">
             {currentUser?.role === "admin" && (
               <button
                 type="button"
@@ -141,10 +141,12 @@ export const Navbar = ({ onOpenInviteCard }) => {
                     window.scrollTo({ top: 0 });
                   });
                 }}
-                className="py-2 px-3 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] border border-[#D4AF37]/60 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                aria-label={viewMode === "admin" ? "View Portal" : "Admin Suite"}
+                title={viewMode === "admin" ? "View Portal" : "Admin Suite"}
+                className="py-2 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] border border-[#D4AF37]/60 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm whitespace-nowrap"
               >
                 {viewMode === "admin" ? <Eye className="w-3.5 h-3.5 text-amber-300" /> : <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />}
-                <span>{viewMode === "admin" ? "View Portal" : "Admin Suite"}</span>
+                <span className="hidden sm:inline">{viewMode === "admin" ? "View Portal" : "Admin Suite"}</span>
               </button>
             )}
             <LumosButton />

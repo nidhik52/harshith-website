@@ -94,6 +94,14 @@ async function runInner() {
   for (let i = 0; i < maxUsers; i++) {
     const g = await signUp(`load_guest_${i}@guests.example`, "load-pass-123");
     await ownerSet(`members/${g.localId}`, { name: `Guest ${i}`, role: "guest", username: `load_guest_${i}` });
+    // Guests' membership claims, as the syncMemberClaims Cloud Function sets them
+    // right after sign-in on the real site (Storage rules read only these).
+    const claims = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, {
+      method: "POST",
+      headers: OWNER,
+      body: JSON.stringify({ localId: g.localId, customAttributes: JSON.stringify({ member: true, role: "guest" }) })
+    });
+    if (!claims.ok) throw new Error(`claims seed ${claims.status} ${await claims.text()}`);
     await ownerSet(`players/${g.localId}`, { ownerUid: g.localId, name: `Guest ${i}`, side: i % 2 ? "bride" : "groom", score: 0, completedRounds: [] });
     guests.push(g);
   }
@@ -258,6 +266,7 @@ async function runScenarios(guests) {
   const { getAuth, connectAuthEmulator, signInWithEmailAndPassword } = await import("firebase/auth");
   const { getFirestore, connectFirestoreEmulator, collection, onSnapshot, doc, setDoc } = await import("firebase/firestore");
   const { getStorage, connectStorageEmulator, ref, uploadBytes } = await import("firebase/storage");
+  const { getFunctions, connectFunctionsEmulator, httpsCallable } = await import("firebase/functions");
   const cfg = { apiKey: "demo", projectId: PROJECT, storageBucket: BUCKET, appId: "1:0:web:0" };
   const out = {};
 
@@ -360,6 +369,7 @@ async function runScenarios(guests) {
   const nUp = Math.min(Number(process.env.LOAD_UPLOADS || 50), apps.length);
   const upLat = [];
   const upErr = [];
+  const claimLat = [];
   const img = new Uint8Array(300 * 1024).fill(9);
   const upStart = performance.now();
   await Promise.all(
@@ -368,6 +378,14 @@ async function runScenarios(guests) {
       try {
         const auth = getAuth(app);
         const uid = auth.currentUser.uid;
+        // As the site does: get guest-list membership onto the sign-in token
+        // (syncMemberClaims Cloud Function), which Storage rules require.
+        const fns = getFunctions(app, "asia-south1");
+        connectFunctionsEmulator(fns, "127.0.0.1", 5001);
+        const c0 = performance.now();
+        await httpsCallable(fns, "syncMemberClaims")({});
+        await auth.currentUser.getIdToken(true);
+        claimLat.push(performance.now() - c0);
         const storage = getStorage(app);
         connectStorageEmulator(storage, "127.0.0.1", 9199);
         const photoId = `burst-${i}-${Date.now()}`;
@@ -385,11 +403,13 @@ async function runScenarios(guests) {
     sizeKB: 300,
     wallClockMs: Math.round(performance.now() - upStart),
     latencyMs: stats(upLat),
+    claimSyncMs: stats(claimLat),
     errors: upErr.length,
     sampleErrors: [...new Set(upErr)].slice(0, 5)
   };
   console.log(`\n== Upload burst: ${nUp} guests uploading 300 KB photos at once ==`);
   console.log(`  ${out.uploadBurst.wallClockMs} ms total, p50 ${out.uploadBurst.latencyMs.p50}ms p95 ${out.uploadBurst.latencyMs.p95}ms, errors ${upErr.length}`);
+  console.log(`  membership-claims sync (Cloud Function) p50 ${out.uploadBurst.claimSyncMs.p50}ms p95 ${out.uploadBurst.claimSyncMs.p95}ms`);
 
   unsubs.forEach((u) => u());
   await Promise.all(apps.map((a) => deleteApp(a).catch(() => {})));
