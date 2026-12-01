@@ -271,7 +271,10 @@ const main = async () => {
       assert.match(await preWedding.textContent(), /\d+ photos?/);
       // Ceremony categories carry the exact event names from Admin Suite → Event Details.
       const mehendi = boxes.filter({ has: guest.getByRole("heading", { name: /^mehendi ceremony$/i }) });
-      assert.match(await mehendi.textContent(), /no memories yet/i);
+      assert.equal(await mehendi.locator("img").count(), 1, "Mehendi shows the ceremony artwork");
+      assert.match(await mehendi.textContent(), /1 photo/);
+      const reception = boxes.filter({ has: guest.getByRole("heading", { name: /^grand wedding reception$/i }) });
+      assert.equal(await reception.locator("img").count(), 1, "the Reception shows the ceremony artwork");
       await preWedding.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await guest.waitForTimeout(500);
       await guest.screenshot({ path: join(SHOTS, "05b-categories.png") });
@@ -372,7 +375,15 @@ const main = async () => {
       const url = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/${DATABASE}/documents/events/evt-reception`;
       const owner = { Authorization: "Bearer owner", "Content-Type": "application/json" };
       const read = async () => (await (await fetch(url, { headers: owner })).json()).fields || {};
-      // Simulate a project seeded with the old default labels.
+      // Simulate a project seeded before the Mehendi / Reception gallery pictures existed.
+      const docs = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/${DATABASE}/documents`;
+      for (const id of ["ph-10", "ph-11"]) await fetch(`${docs}/photos/${id}`, { method: "DELETE", headers: owner });
+      await fetch(`${docs}/site/meta?updateMask.fieldPaths=ceremonyPhotosAdded`, {
+        method: "PATCH",
+        headers: owner,
+        body: JSON.stringify({ fields: { ceremonyPhotosAdded: { booleanValue: false } } })
+      });
+      // ...and with the old default labels.
       const res = await fetch(`${url}?updateMask.fieldPaths=badge&updateMask.fieldPaths=day`, {
         method: "PATCH",
         headers: owner,
@@ -388,6 +399,19 @@ const main = async () => {
       }
       assert.equal(fields.badge?.stringValue, "Grand Celebration");
       assert.equal(fields.day?.stringValue, "Day 6 - Morning");
+      // The ceremony pictures were added to Visual Memories under the event names, once.
+      let photo = {};
+      for (let i = 0; i < 40; i++) {
+        photo = (await (await fetch(`${docs}/photos/ph-11`, { headers: owner })).json()).fields || {};
+        if (photo.category) break;
+        await admin.waitForTimeout(250);
+      }
+      assert.equal(photo.category?.stringValue, "Grand Wedding Reception");
+      assert.equal(photo.url?.stringValue, "/wedding-reception-watercolor.jpg");
+      const mehendiPhoto = (await (await fetch(`${docs}/photos/ph-10`, { headers: owner })).json()).fields || {};
+      assert.equal(mehendiPhoto.category?.stringValue, "Mehendi Ceremony");
+      const meta = (await (await fetch(`${docs}/site/meta`, { headers: owner })).json()).fields || {};
+      assert.equal(meta.ceremonyPhotosAdded?.booleanValue, true);
       // Guests see it live.
       const card = guest.locator("#ceremonies").getByText("Day 6 - Morning");
       await card.waitFor({ timeout: 10000 });

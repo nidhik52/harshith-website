@@ -517,6 +517,24 @@ export const INITIAL_PHOTOS = [
     category: "Lovely Memories",
     url: "/kasavu-temple-gold-shringara-watercolor.jpg",
     caption: "Adorned in royal red Kanjeevaram and sacred golden finery"
+  },
+  // The Mehendi and Reception ceremony artwork, filed under those events
+  // (categoryKey ties them to the event, so the category follows its name).
+  {
+    id: "ph-10",
+    title: "Mehendi Ceremony",
+    category: "Mehendi Ceremony",
+    categoryKey: "evt-mehendi",
+    url: "/mehendi-ceremony-watercolor.jpg",
+    caption: "Henna, folk melodies and laughter with the family"
+  },
+  {
+    id: "ph-11",
+    title: "Grand Wedding Reception",
+    category: "Grand Wedding Reception",
+    categoryKey: "evt-reception",
+    url: "/wedding-reception-watercolor.jpg",
+    caption: "Music, celebration and a royal feast in Dandeli"
   }
 ];
 

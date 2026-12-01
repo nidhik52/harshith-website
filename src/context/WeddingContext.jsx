@@ -13,6 +13,7 @@ import {
   INITIAL_GAME_ROUNDS,
   INITIAL_PHOTOS
 } from "../data/mockData";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { getFirebase, isFirebaseConfigured, toAuthEmail, usernameFromEmail } from "../services/firebase";
 import { ensureMemberClaims, syncMemberClaimsFor } from "../services/claims";
 import {
@@ -432,6 +433,41 @@ export const WeddingProvider = ({ children }) => {
     if (stale.day === "Day 6 - Evening") patch.day = "Day 6 - Morning";
     upsertDoc(db, COL.events, stale.id, patch).catch((error) => console.warn("Reception labels not updated", error));
   }, [currentUser?.role, db, dbEvents]);
+
+  // One-time content addition: the Mehendi and Reception ceremony artwork also
+  // belongs in Visual Memories. Added once when an admin is signed in, using
+  // the events' current names and pictures; a marker in site/meta stops it
+  // from coming back if an admin later removes these photos.
+  const ceremonyPhotosAdded = useRef(false);
+  useEffect(() => {
+    if (ceremonyPhotosAdded.current || currentUser?.role !== "admin" || !db || dataLoading || !isSeeded) return;
+    if (site[SITE_DOCS.meta]?.ceremonyPhotosAdded) return;
+    ceremonyPhotosAdded.current = true;
+    const wanted = INITIAL_PHOTOS.filter((p) => p.categoryKey);
+    (async () => {
+      for (const photo of wanted) {
+        const covered = dbPhotos.some((p) => p.id === photo.id || p.categoryKey === photo.categoryKey);
+        if (covered) continue;
+        const event = dbEvents.find((e) => e.id === photo.categoryKey);
+        const name = String(event?.name || photo.category).trim();
+        const { id, ...fields } = photo;
+        await upsertDoc(db, COL.photos, id, {
+          ...fields,
+          title: name,
+          category: name,
+          url: event?.coverImage || photo.url,
+          source: "url",
+          uploadedBy: currentUser.uid,
+          uploaderName: "",
+          createdAt: serverTimestamp()
+        });
+      }
+      await setDoc(doc(db, COL.site, SITE_DOCS.meta), { ceremonyPhotosAdded: true }, { merge: true });
+    })().catch((error) => {
+      ceremonyPhotosAdded.current = false;
+      console.warn("Ceremony photos not added", error);
+    });
+  }, [currentUser?.role, currentUser?.uid, db, dataLoading, isSeeded, site, dbPhotos, dbEvents]);
 
   const updateEvent = (id, fields) => {
     const { id: _id, createdAtMs: _c, ...rest } = fields;
