@@ -266,35 +266,29 @@ const main = async () => {
       await card.waitFor({ state: "detached", timeout: 20000 });
     });
 
-    await step("the golden eye opens to reveal the glowing stone, and the timer ticks to 12:21 PM IST", async () => {
-      const amulet = guest.locator("figure.agamotto");
-      await amulet.scrollIntoViewIfNeeded();
+    await step("the Muhurtham clock ticks to the current IST time and counts down to 12:21 PM IST", async () => {
+      const clock = guest.locator("figure.mclock");
+      await clock.scrollIntoViewIfNeeded();
       await guest.bringToFront();
-      const timer = guest.getByRole("timer");
-      assert.match(await amulet.locator(".agm-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
-      assert.equal(await timer.locator(".agm-digits").count(), 4, "days, hours, minutes and seconds");
-      const secs = () => document.querySelectorAll("[role=timer] .agm-digits")[3]?.textContent;
-      const first = await guest.evaluate(secs);
-      assert.match(first, /^\d{2}$/);
-      await guest.waitForFunction((prev) => document.querySelectorAll("[role=timer] .agm-digits")[3]?.textContent !== prev, first, {
-        timeout: 5000
-      });
-      // Closed: the stone is dormant. Tap the eye: it opens and the stone glows.
-      const eye = amulet.locator(".agm-eye");
-      assert.equal(await eye.getAttribute("aria-pressed"), "false");
-      const glow = () => amulet.locator(".agm-stone-glow").evaluate((el) => Number(getComputedStyle(el).opacity));
-      await eye.click();
-      assert.equal(await eye.getAttribute("aria-pressed"), "true");
-      assert.match(await amulet.getAttribute("class"), /is-open/);
-      await guest.waitForTimeout(2200);
-      assert.ok((await glow()) > 0.9, "the time stone glows when the eye is open");
-      await timer.screenshot({ path: join(SHOTS, "07-clock.png") });
-      await amulet.screenshot({ path: join(SHOTS, "07b-eye-open.png") });
-      // Tap again: the eye closes and the glow stops.
-      await eye.click();
-      assert.equal(await eye.getAttribute("aria-pressed"), "false");
-      await guest.waitForTimeout(2200);
-      assert.ok((await glow()) < 0.05, "the glow stops when the eye closes");
+      assert.match(await clock.locator(".mclock-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
+      const band = clock.locator(".mclock-band.upper textPath");
+      const first = await band.textContent();
+      assert.match(first, /^\d+ Days \| \d+ Hrs \| \d+ Mins \| \d+ Secs$/);
+      assert.equal(await clock.locator(".mclock-band.lower textPath").textContent(), first, "both bands show the countdown");
+      await guest.waitForFunction((prev) => document.querySelector(".mclock-band.upper textPath")?.textContent !== prev, first, { timeout: 5000 });
+      // The hands show the time in India.
+      const angles = await clock.locator(".mclock-hand").evaluateAll((els) => els.map((el) => parseFloat(el.style.transform.replace("rotate(", ""))));
+      const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+      const expectedHour = ((ist.getUTCHours() % 12) + ist.getUTCMinutes() / 60) * 30;
+      const diff = Math.abs((((angles[0] - expectedHour) % 360) + 540) % 360 - 180);
+      assert.ok(diff < 2, `hour hand at ${angles[0] % 360}° should be near ${expectedHour}° (IST)`);
+      const sec1 = angles[2];
+      await guest.waitForTimeout(1200);
+      const sec2 = await clock.locator(".mclock-hand.second").evaluate((el) => parseFloat(el.style.transform.replace("rotate(", "")));
+      assert.ok(sec2 > sec1, "the second hand ticks forward");
+      const imgOk = await guest.evaluate(() => fetch("/muhurtham-clock.webp").then((r) => r.ok && r.headers.get("content-type").includes("image")));
+      assert.equal(imgOk, true, "clock face image is served");
+      await clock.screenshot({ path: join(SHOTS, "07-clock.png") });
     });
 
     await step("Floo Network played when the portal appeared after sign-in", async () => {
