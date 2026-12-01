@@ -9,9 +9,10 @@ Royal Pangath, Sacred Rituals, games, live stream and an admin suite) backed by 
 | --- | --- |
 | Hosting | Firebase Hosting (`firebase.json`, SPA rewrite). `render.yaml` still works as an alternative. |
 | Sign-in | Firebase Authentication (e-mail/password). Guests use a username (mapped to `<username>@guests.harshith-nidhi-wedding.web.app`); admins use their e-mail. |
-| Authorisation | Server-side Security Rules. Access requires a `members/{uid}` document written by an admin; admins are `role: "admin"` members or a verified e-mail listed in `ADMIN_EMAILS` at deploy time. |
+| Authorisation | Server-side Security Rules. Access requires a `members/{uid}` document (written by an admin, or by self-registration with the invitation code); admins are `role: "admin"` members or a verified e-mail listed in `ADMIN_EMAILS` at deploy time. Storage rules read the same membership from the sign-in token (custom claims, see below). |
 | Data | Cloud Firestore (named database `database`, set by `VITE_FIRESTORE_DATABASE_ID` and `firebase.json`) with live listeners – every browser sees the same data. |
-| Photos | Firebase Storage (`gallery/{photoId}/{file}`) + Firestore metadata; Google Drive / external links are also supported. |
+| Photos, videos, audio | Firebase Storage (`gallery/{photoId}/{file}`) + Firestore metadata; Google Drive / external links are also supported. Photos ≤ 50 MB, videos ≤ 3 GB, audio ≤ 500 MB. |
+| Cloud Function | `syncMemberClaims` (`functions/index.js`, Node 22, region `asia-south1`) copies guest-list membership onto each user's sign-in token so Storage rules can check it. Needs the Blaze plan. |
 
 ### Firestore collections
 
@@ -19,7 +20,7 @@ Royal Pangath, Sacred Rituals, games, live stream and an admin suite) backed by 
 | --- | --- | --- | --- |
 | `site/details`, `site/teamBonuses`, `site/meta` | Wedding details, team bonus points, seeding info | members | admins |
 | `events` | Ceremonies (ordered by `order`) | members | admins |
-| `photos` | Gallery metadata (`source`: storage \| url \| drive \| drive-folder) | members | admins (validated) |
+| `photos` | Gallery metadata (`source`: storage \| url \| drive \| drive-folder; `mediaType`: image \| video \| audio) | members | admins; guests add / remove their own (validated) |
 | `gameRounds` | Games & quizzes | members | admins |
 | `players` | Leaderboard; one doc per guest (`players/{uid}`) | members | admins; a guest may add one quiz result per round to their own doc (≤100 pts) |
 | `members` | Profile + role per Auth uid | self / admins | admins |
@@ -106,7 +107,7 @@ npm run loadtest:soak  # 3-minute soak test
 npm run live-check     # read-only smoke test of the LIVE site (run after every deploy)
 ```
 
-### Report (latest run)
+### Report (latest run: 1 December 2026, code on `main` at merge `cb2bbd3`)
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
@@ -116,17 +117,17 @@ npm run live-check     # read-only smoke test of the LIVE site (run after every 
 | **End-to-end browser** (36 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, guest video + audio uploads that play in the gallery, one box per category under All Memories, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; a Listen button per story (one pauses the other); four horizontal rails; Explore intact; Muhurtham clock: IST hands ticking & live countdown bands; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos (stag patronus + light circle) → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **36 / 36 pass** |
 | **Accessibility** (axe-core, WCAG 2 A/AA) | Login, portal (dark and light), Admin Suite | **0 violations** (13 found and fixed: dish cards, unlabelled admin fields, contrast) |
 | **Offline** | Network drops mid-visit | Offline banner, portal stays usable, recovers |
-| **Load** | 50 / 100 / 250 / 500 guests at once (sign-in, all content, 4 photos, a quiz) | **0 errors** at every level (5,500 backend requests at 500) |
+| **Load** | 50 / 100 / 250 / 500 guests at once (sign-in, all content, 4 photos, a quiz) | **0 errors** at every level (5,500 backend requests at 500, in 6.6 s) |
 | **Security under load** | Every visitor also tries to read the private guest list | Always refused |
-| **Spike** | 500 connections to the website for 8 s | ~6,000 requests/s, 0 errors |
-| **Registration rush** | 200 guests sign up at once, 1 in 10 with a wrong code | 0 errors, **no wrong code accepted** |
-| **Real-time fan-out** | Admin edits a game while 200 portals are open | **200 / 200** updated in ≈ 0.4 s |
-| **Upload burst** | 50 guests upload 300 KB photos at once | 0 errors, ≈ 1.2–1.6 s |
-| **Soak** | 50 guests browsing continuously for 3 minutes (~67,000 requests) | **0 errors**, no latency drift (p95 ≈ 70–110 ms after warm-up) |
-| **Speed – slow 4G phone** (4× CPU throttle) | Cold login screen, sign-in → portal | Login 2.7 s (LCP 2.4 s), portal 2.6 s, **layout shift 0** |
-| **Speed – fast 4G / desktop** | Same | Login 0.7 s / 0.3 s, portal 1.1 s / 0.7 s |
-| **Bundle size** | Production build | Main JS 331 KB gzip, CSS 21 KB gzip, admin code 24 KB gzip (admins only) |
-| **Live check** (production, read-only) | Anonymous reads of 6 private paths, anonymous write, storage listing, email sign-in | All blocked / enabled as expected (hosting & latency part: run `npm run live-check` from Cloud Shell) |
+| **Spike** | 500 connections to the website for 8 s | ~7,000–7,250 requests/s, 0 errors |
+| **Registration rush** | 200 guests sign up at once, 1 in 10 with a wrong code | 0.7–1.1 s, 0 errors, **no wrong code accepted** |
+| **Real-time fan-out** | Admin edits a game while 200 portals are open | **200 / 200** updated in ≈ 0.3 s |
+| **Upload burst** | 50 guests get their membership claims from the Cloud Function, then upload 300 KB photos at once | **0 errors**. ≈ 17–19 s in total locally, almost all of it the Functions emulator working through 50 simultaneous calls (a single warm call takes ≈ 20 ms; on the live site calls run in parallel and the claims are set at sign-in, before anyone uploads) |
+| **Soak** | 50 guests browsing continuously for 3 minutes (~71,600 requests) | **0 errors**, no latency drift (p95 ≈ 13–18 ms after warm-up) |
+| **Speed – slow 4G phone** (4× CPU throttle) | Cold login screen, sign-in → portal | Login 2.8 s (LCP 2.5 s), portal 2.5 s, **layout shift 0** |
+| **Speed – fast 4G / desktop** | Same | Login 0.7 s / 0.2 s, portal 1.1 s / 0.5 s |
+| **Bundle size** | Production build | Main JS 335 KB gzip, CSS 21 KB gzip, admin code 24 KB gzip (admins only) |
+| **Live check** (production, read-only) | Anonymous reads of 6 private paths, anonymous write, storage listing, email sign-in | All blocked / enabled as expected at the last run (the live site is not reachable from the build environment; run `npm run live-check` from Cloud Shell after each deploy) |
 
 Notes from testing:
 
@@ -138,13 +139,34 @@ Notes from testing:
 
 ## Deployment
 
-1. Put the Firebase Web App values, `VITE_FIRESTORE_DATABASE_ID=database` and `ADMIN_EMAILS=<your admin e-mail>` in `.env.local`.
-2. `npx firebase login`
-3. `npm run deploy` – generates the Security Rules (with your admin e-mail), builds, and deploys the Cloud Function,
-   Hosting, Firestore rules and Storage rules.
+Always deploy with `npm run deploy` (never a bare `firebase deploy`): it generates the Security Rules and the
+function settings from `.env.local`, builds the site, then deploys everything together.
+
+**First time** (e.g. in Google Cloud Shell):
+
+1. `git clone` the repository into `~/wedding-deploy` and put the Firebase Web App values,
+   `VITE_FIRESTORE_DATABASE_ID=database` and `ADMIN_EMAILS=<your admin e-mail>` in `.env.local` there.
+2. `npx firebase login` (not needed in Cloud Shell when signed in to the project's Google account).
+3. `npm ci && npm run deploy` – deploys the Cloud Function, Hosting, Firestore rules and Storage rules.
+
+**Every update** after a pull request is merged:
+
+```bash
+cd ~/wedding-deploy && git pull && npm ci && npm run deploy
+```
+
+Wait for **✔ Deploy complete!** – the new site version is released at the very end, so an unanswered prompt
+holds it back. On the first function deploy the CLI asks how many days to keep container images; answer `1`.
+Then reload the site with **Ctrl+Shift+R**; tabs opened before the deploy keep the old version until reloaded.
+
+Alternatively run the **Deploy to Firebase** GitHub Action (see `.github/workflows/deploy.yml` for the required
+secrets/variables). It now also deploys the Cloud Function, so its service account needs permission to deploy
+functions as well (for example *Cloud Functions Admin* and *Service Account User*; check Firebase's CI/CD
+documentation for the current list). Deploying from Cloud Shell as above needs none of this.
 
 The project needs the **Blaze (pay-as-you-go)** plan for the Cloud Function (Cloud Storage already requires it).
-Normal wedding traffic stays well inside the free monthly allowance. The first deploy enables the required Google
+Normal wedding traffic stays well inside the free monthly allowance; large videos are the main cost to watch
+(Storage is billed per GB stored and downloaded beyond the free tier). The first deploy enables the required Google
 Cloud APIs automatically; answer **Yes** if the CLI asks.
 
 ### Photos, videos and audio
@@ -165,8 +187,6 @@ Cloud Storage rules cannot read the portal's named Firestore database, so the `s
 `{ member: true, role }`. Storage rules trust only those claims: accounts that are not on the guest list cannot upload
 or view gallery files, and admins added in the Admin Suite get admin rights. The site syncs the claims automatically
 after sign-in; removing a guest withdraws them and signs that guest out within an hour.
-
-Alternatively run the **Deploy to Firebase** GitHub Action (see `.github/workflows/deploy.yml` for the required secrets/variables).
 
 ### First administrator sign-in
 
