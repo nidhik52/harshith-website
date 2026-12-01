@@ -838,7 +838,13 @@ html.vt-lumos-fade::view-transition-new(root) {
   z-index: 150;
   pointer-events: none;
   overflow: hidden;
+  /* Its own view-transition layer, so the light-circle reveal does not freeze
+     the stag into a still snapshot mid-dissolve. */
+  view-transition-name: patronus;
 }
+::view-transition-group(patronus) { animation: none; }
+::view-transition-old(patronus) { display: none; }
+::view-transition-new(patronus) { animation: none; }
 
 /* the night deepens a little and a cold blue light gathers behind the stag */
 .patronus-radiance {
@@ -891,15 +897,15 @@ html.vt-lumos-fade::view-transition-new(root) {
   background: #f2f8ff;
   box-shadow: 0 0 12px 4px rgba(150, 200, 255, 0.85);
   opacity: 0;
-  animation: patronus-mote 1500ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+  animation: patronus-mote 1700ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
 }
 
+/* Forms quickly, holds, then dissolves slowly: the mist thins and drifts up. */
 @keyframes patronus-appear {
-  0% { opacity: 0; transform: translate(-50%, -46%) scale(0.92); }
-  22% { opacity: 1; }
-  30% { transform: translate(-50%, -50%) scale(1); }
-  68% { opacity: 1; transform: translate(-50%, -50.5%) scale(1.01); }
-  100% { opacity: 0; transform: translate(-50%, -54%) scale(1.07); }
+  0% { opacity: 0; transform: translate(-50%, -46%) scale(0.92); animation-timing-function: cubic-bezier(0.2, 0, 0.2, 1); }
+  26% { opacity: 1; transform: translate(-50%, -50%) scale(1); animation-timing-function: ease-in-out; }
+  56% { opacity: 1; transform: translate(-50%, -50.4%) scale(1.008); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  100% { opacity: 0; transform: translate(-50%, -53%) scale(1.045); }
 }
 @keyframes stag-toss {
   0%, 30% { transform: rotate(0deg) translateY(0); }
@@ -914,13 +920,13 @@ html.vt-lumos-fade::view-transition-new(root) {
 @keyframes stag-wisp {
   0% { opacity: 0; stroke-dashoffset: 320; }
   25% { opacity: 0.55; }
-  70% { opacity: 0.45; }
-  100% { opacity: 0; stroke-dashoffset: -80; }
+  60% { opacity: 0.45; }
+  100% { opacity: 0; stroke-dashoffset: -120; }
 }
 @keyframes patronus-radiance {
   0% { opacity: 0; }
   18% { opacity: 1; }
-  66% { opacity: 1; }
+  54% { opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
   100% { opacity: 0; }
 }
 @keyframes patronus-mote {
@@ -1036,6 +1042,16 @@ html.lumos .mclock-face {
 }
 @media (prefers-reduced-motion: reduce) {
   .story-listen-wave.is-playing i { animation: none; transform: scaleY(0.7); }
+}
+
+/* ---------- Gallery albums ---------- */
+.album-swap { animation: album-swap 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes album-swap {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .album-swap { animation: none; }
 }
 
 /* ---------- Gallery audio card ---------- */

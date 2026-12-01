@@ -75,6 +75,18 @@ const signIn = async (page, user, password) => {
   await page.getByRole("button", { name: /enter wedding portal/i }).click();
 };
 
+// Memories live in one album per category; open the named album (idempotent).
+const openAlbum = async (page, name) => {
+  await page.locator("#gallery").scrollIntoViewIfNeeded();
+  const back = page.getByRole("button", { name: /all albums/i });
+  if (await back.isVisible()) {
+    if ((await page.locator("#gallery h3").filter({ hasText: new RegExp(`^${name}$`) }).count()) > 0) return;
+    await back.click();
+  }
+  await page.getByRole("button", { name: new RegExp(`^open the ${name} album`, "i") }).click();
+  await back.waitFor();
+};
+
 const main = async () => {
   await createVerifiedAdmin();
   const browser = await chromium.launch();
@@ -240,12 +252,29 @@ const main = async () => {
     await step("guest signs in with username and sees the admin's photo (shared data)", async () => {
       await signIn(guest, GUEST.username, GUEST.password);
       await guest.locator("#gallery").waitFor({ timeout: 20000 });
+      await openAlbum(guest, "Pre Wedding");
       await guest.getByRole("heading", { name: photoTitle }).waitFor();
       assert.equal(await guest.getByText(/^rsvp$/i).count(), 0, "guests must not see RSVP");
       assert.equal(await guest.locator("#rsvp").count(), 0);
       // Guests can't remove the admin's photo.
       const adminCard = guest.getByTestId("gallery-card").filter({ hasText: photoTitle });
       assert.equal(await adminCard.getByRole("button", { name: /remove/i }).count(), 0);
+    });
+
+    await step("Visual Memories shows one album per category, with its own heading and cover", async () => {
+      await guest.getByRole("button", { name: /all albums/i }).click();
+      const album = guest.getByTestId("album-card").filter({ has: guest.getByRole("heading", { name: /^pre wedding$/i }) });
+      await album.waitFor();
+      const names = await guest.getByTestId("album-card").locator("h3").allTextContents();
+      assert.equal(new Set(names).size, names.length, `one album per category (${names.join(", ")})`);
+      assert.equal(await album.locator("img").count(), 1, "the album has a cover photo");
+      assert.match(await album.textContent(), /\d+ photos?/);
+      await album.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await guest.waitForTimeout(600);
+      await guest.screenshot({ path: join(SHOTS, "05b-albums.png") });
+      await album.click();
+      await guest.getByTestId("gallery-card").first().waitFor();
+      await guest.locator("#gallery h3", { hasText: /^pre wedding$/i }).waitFor();
     });
 
     const guestPhotoTitle = `Guest snap ${Date.now()}`;
@@ -394,6 +423,8 @@ const main = async () => {
 
     await step("data survives a full page refresh", async () => {
       await guest.reload();
+      await guest.locator("#gallery").waitFor({ timeout: 20000 });
+      await openAlbum(guest, "Pre Wedding");
       await guest.getByRole("heading", { name: photoTitle }).waitFor({ timeout: 20000 });
     });
 
@@ -438,7 +469,8 @@ const main = async () => {
     });
 
     await step("horizontal rails scroll with the arrow controls (events, memories, pangath, rituals)", async () => {
-      for (const label of ["Wedding events", "Visual memories gallery", "Royal Pangath dishes", "Sacred rituals"]) {
+      await openAlbum(guest, "Pre Wedding");
+      for (const label of ["Wedding events", "Pre Wedding album", "Royal Pangath dishes", "Sacred rituals"]) {
         const track = guest.getByRole("region", { name: label });
         await track.scrollIntoViewIfNeeded();
         const overflow = await track.evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -477,6 +509,7 @@ const main = async () => {
         el.style.removeProperty("animation");
         el.style.removeProperty("--ink");
       });
+      await openAlbum(guest, "Pre Wedding");
       const card = guest.getByTestId("gallery-card").first();
       await card.scrollIntoViewIfNeeded();
       await card.hover();
@@ -566,6 +599,7 @@ const main = async () => {
     });
 
     await step("admin deletes the photo; guest view updates in real time", async () => {
+      await openAlbum(admin, "Pre Wedding");
       admin.once("dialog", (d) => d.accept());
       const card = admin.getByTestId("gallery-card").filter({ hasText: photoTitle });
       await card.getByRole("button", { name: /remove/i }).click();
