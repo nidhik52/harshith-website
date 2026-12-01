@@ -161,22 +161,29 @@ Then reload the site with **Ctrl+Shift+R**; tabs opened before the deploy keep t
 
 ### Automatic merge and deploy (GitHub Actions)
 
-* **Auto-merge** (`.github/workflows/auto-merge.yml`): a pull request from the `nidhik52/harshith-website` fork,
-  from a `claude/…` branch, opened by `nidhik52`, is merged automatically as soon as its **CI** checks pass – only
-  the exact commit that was tested. Any other pull request still needs a person to merge it.
-* **Deploy** (`.github/workflows/deploy.yml`): every change on `main` (and every auto-merge) runs the unit tests,
-  builds, and deploys the Cloud Function, Hosting and the rules. It signs in to Google **without a stored key**
-  (Workload Identity Federation, limited to this repository's `main` branch).
+* **Deploy from the fork** (`.github/workflows/deploy-from-fork.yml`, runs only in `nidhik52/harshith-website`): every
+  15 minutes it compares the commit the live site was built from (`/version.json`) with the latest commit on
+  `rpdeeksh/harshith-website` → `main`, and if they differ it tests, builds and deploys that commit. This needs no
+  settings on the main repository, so a contributor can set it up.
+* **Deploy from the main repository** (`.github/workflows/deploy.yml`): deploys on every push to `main` – only once the
+  repository owner has added the settings below; until then it is skipped.
+* **Auto-merge** (`.github/workflows/auto-merge.yml`, main repository): `claude/…` pull requests are merged
+  automatically once CI passes (only the tested commit). Needs the owner to set *Workflow permissions* to
+  **Read and write**; until then pull requests are merged by hand.
+* Both deploys sign in to Google **without a stored key** (Workload Identity Federation, `main` branches of the two
+  repositories only).
 
 One-time setup:
 
-1. In Google Cloud Shell: `bash scripts/setup-github-deploy.sh` (from the repository folder). It prints two values.
-2. In GitHub → `rpdeeksh/harshith-website` → Settings → Secrets and variables → Actions:
-   * **Variables:** `GCP_WIF_PROVIDER` and `GCP_DEPLOY_SA` (from step 1), plus `VITE_FIREBASE_API_KEY`,
-     `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`,
-     `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` and `VITE_FIRESTORE_DATABASE_ID` (copy from `.env.local`).
-   * **Secret:** `ADMIN_EMAILS` (copy from `.env.local`).
-3. Settings → Actions → General → *Workflow permissions*: **Read and write permissions**.
+1. **Google Cloud Shell:** `cd ~/wedding-deploy && git pull && bash scripts/setup-github-deploy.sh` – prints
+   `GCP_WIF_PROVIDER` and `GCP_DEPLOY_SA`.
+2. **Your fork** `nidhik52/harshith-website`: click **Sync fork** on its `main` branch; Settings → Secrets and
+   variables → Actions → add the **Variables** `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `VITE_FIREBASE_API_KEY`,
+   `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`,
+   `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIRESTORE_DATABASE_ID` and the **Secret**
+   `ADMIN_EMAILS` (values from `.env.local`); Actions tab → enable workflows; run **Deploy from fork** once.
+3. **Owner of the main repository (optional):** the same variables and secret there, and Settings → Actions → General →
+   *Workflow permissions* → **Read and write** (turns on auto-merge and the main-repository deploy).
 
 Deploying by hand from Cloud Shell keeps working as before.
 
