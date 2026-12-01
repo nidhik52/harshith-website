@@ -4,7 +4,10 @@ import { collection, doc, getDocs, query, where, limit, setDoc, deleteDoc, serve
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { COL, sanitize } from "./weddingData";
 
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // keep in sync with storage.rules
+// Size limits per kind of file – keep in sync with storage.rules / firestore.rules.
+const MB = 1024 * 1024;
+export const MEDIA_LIMITS = { image: 50 * MB, video: 3 * 1024 * MB, audio: 500 * MB };
+export const MAX_UPLOAD_BYTES = MEDIA_LIMITS.image; // photos
 export const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
   "image/png",
@@ -14,6 +17,58 @@ export const ALLOWED_IMAGE_TYPES = [
   "image/heif",
   "image/avif"
 ];
+export const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm", "video/3gpp", "video/x-m4v", "video/x-matroska"];
+export const ALLOWED_AUDIO_TYPES = [
+  "audio/mpeg",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/ogg",
+  "audio/webm",
+  "audio/flac",
+  "audio/opus",
+  "audio/amr",
+  "audio/3gpp"
+];
+// Phones and some browsers leave file.type empty (or generic) for these.
+const TYPE_BY_EXTENSION = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
+  heic: "image/heic", heif: "image/heif", avif: "image/avif",
+  mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", "3gp": "video/3gpp", m4v: "video/x-m4v", mkv: "video/x-matroska",
+  mp3: "audio/mpeg", m4a: "audio/x-m4a", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg",
+  opus: "audio/opus", flac: "audio/flac", amr: "audio/amr"
+};
+export const ACCEPTED_FILE_INPUT = [
+  "image/*",
+  "video/*",
+  "audio/*",
+  ...Object.keys(TYPE_BY_EXTENSION).map((ext) => `.${ext}`)
+].join(",");
+
+const formatBytes = (bytes) => (bytes >= 1024 * MB ? `${(bytes / (1024 * MB)).toFixed(1)} GB` : `${(bytes / MB).toFixed(1)} MB`);
+const formatLimit = (bytes) => (bytes >= 1024 * MB ? `${bytes / (1024 * MB)} GB` : `${bytes / MB} MB`);
+
+/** Works out what kind of media a file is: { kind: "image" | "video" | "audio", type } or null. */
+export const mediaInfo = (file) => {
+  const ext = String(file?.name || "").split(".").pop().toLowerCase();
+  const declared = String(file?.type || "").toLowerCase();
+  const candidates = [declared, TYPE_BY_EXTENSION[ext]].filter(Boolean);
+  for (const type of candidates) {
+    if (ALLOWED_IMAGE_TYPES.includes(type)) return { kind: "image", type };
+    if (ALLOWED_VIDEO_TYPES.includes(type)) return { kind: "video", type };
+    if (ALLOWED_AUDIO_TYPES.includes(type)) return { kind: "audio", type };
+  }
+  return null;
+};
+
+/** Kind of a stored gallery item, for display. */
+export const mediaKindOf = (photo) => {
+  if (photo?.mediaType === "video" || String(photo?.contentType || "").startsWith("video/")) return "video";
+  if (photo?.mediaType === "audio" || String(photo?.contentType || "").startsWith("audio/")) return "audio";
+  return "image";
+};
 
 export const PHOTO_CATEGORIES = [
   "Card",
@@ -25,29 +80,44 @@ export const PHOTO_CATEGORIES = [
   "Lovely Memories"
 ];
 
-export const validateImageFile = (file) => {
-  if (!file) return "Please choose a photo to upload.";
-  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-    return `"${file.name}" is not a supported image (JPEG, PNG, WebP, GIF, HEIC or AVIF).`;
+export const validateMediaFile = (file) => {
+  if (!file) return "Please choose a photo, video or audio file to upload.";
+  const info = mediaInfo(file);
+  if (!info) {
+    return `"${file.name}" is not a supported file. Photos: JPEG, PNG, WebP, GIF, HEIC, AVIF. Videos: MP4, MOV, WebM, 3GP, MKV. Audio: MP3, M4A, AAC, WAV, OGG, FLAC, Opus.`;
   }
   if (file.size <= 0) return `"${file.name}" is empty.`;
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return `"${file.name}" is ${(file.size / 1048576).toFixed(1)} MB. The limit is ${MAX_UPLOAD_BYTES / 1048576} MB.`;
+  const limit = MEDIA_LIMITS[info.kind];
+  if (file.size > limit) {
+    const what = info.kind === "image" ? "photos" : info.kind === "video" ? "videos" : "audio files";
+    return `"${file.name}" is ${formatBytes(file.size)}. The limit for ${what} is ${formatLimit(limit)}.`;
   }
   return null;
 };
+// Kept for existing callers.
+export const validateImageFile = validateMediaFile;
 
 const toHex = (buffer) =>
   Array.from(new Uint8Array(buffer))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-// SHA-256 of the file contents, used to stop the same photo being uploaded twice.
+// Fingerprint used to stop the same file being uploaded twice. Files up to
+// 64 MB are hashed whole; larger ones (videos) are hashed from their size and
+// samples of the start, middle and end, so a 3 GB video is never read into memory.
+const FULL_HASH_LIMIT = 64 * MB;
+const SAMPLE = 4 * MB;
 export const hashFile = async (file) => {
   try {
-    const data = await file.arrayBuffer();
-    const digest = await crypto.subtle.digest("SHA-256", data);
-    return toHex(digest);
+    if (file.size <= FULL_HASH_LIMIT) {
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      return toHex(digest);
+    }
+    const mid = Math.floor(file.size / 2 - SAMPLE / 2);
+    const parts = [file.slice(0, SAMPLE), file.slice(mid, mid + SAMPLE), file.slice(file.size - SAMPLE)];
+    const header = new TextEncoder().encode(`size:${file.size};`);
+    const bytes = new Uint8Array(await new Blob([header, ...parts]).arrayBuffer());
+    return `s1-${toHex(await crypto.subtle.digest("SHA-256", bytes))}`;
   } catch {
     return `meta-${file.name}-${file.size}-${file.lastModified || 0}`;
   }
@@ -72,7 +142,7 @@ export const findDuplicateByHash = async (db, contentHash) => {
 
 export class DuplicatePhotoError extends Error {
   constructor(existing) {
-    super(`This photo is already in the gallery as "${existing.title || "Untitled"}".`);
+    super(`This file is already in the gallery as "${existing.title || "Untitled"}".`);
     this.name = "DuplicatePhotoError";
     this.existing = existing;
   }
@@ -88,8 +158,9 @@ export const uploadPhoto = async (
   { file, title, category, caption, uploadedBy, uploaderName },
   { onProgress, onTask } = {}
 ) => {
-  const problem = validateImageFile(file);
+  const problem = validateMediaFile(file);
   if (problem) throw new Error(problem);
+  const info = mediaInfo(file);
 
   const contentHash = await hashFile(file);
   const duplicate = await findDuplicateByHash(db, contentHash);
@@ -101,7 +172,7 @@ export const uploadPhoto = async (
   const objectRef = ref(storage, storagePath);
 
   const task = uploadBytesResumable(objectRef, file, {
-    contentType: file.type,
+    contentType: info.type,
     // Lets the "Download" button save the file instead of navigating to it.
     contentDisposition: `attachment; filename="${fileName}"`,
     cacheControl: "public, max-age=31536000, immutable",
@@ -129,7 +200,8 @@ export const uploadPhoto = async (
       url,
       storagePath,
       contentHash,
-      contentType: file.type,
+      contentType: info.type,
+      mediaType: info.kind,
       size: file.size,
       fileName,
       uploadedBy: uploadedBy || null,

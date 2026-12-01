@@ -99,7 +99,7 @@ describe("photo storage", () => {
 
   it("rejects invalid files before uploading", async () => {
     const txt = new File(["hello"], "notes.txt", { type: "text/plain" });
-    await expect(uploadPhoto(fb, { file: txt })).rejects.toThrow(/not a supported image/);
+    await expect(uploadPhoto(fb, { file: txt })).rejects.toThrow(/not a supported file/);
   });
 
   it("stores Google Drive links as Drive photos", async () => {

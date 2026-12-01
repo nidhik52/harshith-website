@@ -1038,6 +1038,26 @@ html.lumos .mclock-face {
   .story-listen-wave.is-playing i { animation: none; transform: scaleY(0.7); }
 }
 
+/* ---------- Gallery audio card ---------- */
+.audio-bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+}
+.audio-bars i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f2d27a, #d4af37);
+  transform: scaleY(0.35);
+  animation: story-wave 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .audio-bars i { animation: none; transform: scaleY(0.6); }
+}
+
 /* ---------- Golden Snitch & seeker ---------- */
 .snitch-layer {
   position: fixed;

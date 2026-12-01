@@ -149,6 +149,30 @@ describe("guests", () => {
     );
   });
 
+  it("can upload videos (larger than the photo limit) and audio, but not other files", async () => {
+    const storage = guest().storage();
+    const tag = (contentType) => ({ contentType, customMetadata: { uploadedBy: "guest1" } });
+    await assertSucceeds(uploadBytes(ref(storage, "gallery/v1/clip.mp4"), new Uint8Array(51 * 1024 * 1024), tag("video/mp4")));
+    await assertSucceeds(uploadBytes(ref(storage, "gallery/v2/clip.mov"), PNG, tag("video/quicktime")));
+    await assertSucceeds(uploadBytes(ref(storage, "gallery/a1/song.mp3"), PNG, tag("audio/mpeg")));
+    await assertSucceeds(uploadBytes(ref(storage, "gallery/a2/voice.m4a"), PNG, tag("audio/x-m4a")));
+    // Photos keep their own 50 MB limit even when a video may be bigger.
+    await assertFails(uploadBytes(ref(storage, "gallery/p51/big.png"), new Uint8Array(51 * 1024 * 1024), tag("image/png")));
+    await assertFails(uploadBytes(ref(storage, "gallery/x1/movie.avi"), PNG, tag("video/x-msvideo")));
+    await assertFails(uploadBytes(ref(storage, "gallery/x2/page.html"), PNG, tag("text/html")));
+    await assertFails(uploadBytes(ref(storage, "gallery/x3/app.js"), PNG, tag("application/javascript")));
+  });
+
+  it("can record video and audio items up to 3 GB in the gallery", async () => {
+    const db = guest().firestore();
+    const base = { title: "Clip", url: "https://example.com/clip.mp4", source: "storage", uploadedBy: "guest1", uploaderName: "Guest One" };
+    await assertSucceeds(setDoc(doc(db, "photos/vid-ok"), { ...base, storagePath: "gallery/vid-ok/clip.mp4", mediaType: "video", contentType: "video/mp4", size: 3 * 1024 * 1024 * 1024 }));
+    await assertSucceeds(setDoc(doc(db, "photos/aud-ok"), { ...base, storagePath: "gallery/aud-ok/a.mp3", mediaType: "audio", contentType: "audio/mpeg", size: 1000 }));
+    await assertFails(setDoc(doc(db, "photos/vid-big"), { ...base, storagePath: "gallery/vid-big/clip.mp4", mediaType: "video", contentType: "video/mp4", size: 3 * 1024 * 1024 * 1024 + 1 }));
+    await assertFails(setDoc(doc(db, "photos/vid-bad"), { ...base, storagePath: "gallery/vid-bad/x", mediaType: "document", size: 10 }));
+    await assertFails(setDoc(doc(db, "photos/vid-type"), { ...base, storagePath: "gallery/vid-type/x", contentType: "text/html", size: 10 }));
+  });
+
   it("can delete only the gallery files they uploaded", async () => {
     await uploadBytes(ref(guest().storage(), "gallery/g1own/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "guest1" } });
     await assertFails(deleteObject(ref(otherGuest().storage(), "gallery/g1own/a.png")));
