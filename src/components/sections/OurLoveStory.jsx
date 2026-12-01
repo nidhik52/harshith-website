@@ -15,18 +15,17 @@ const storyParagraphs = [
 ];
 
 const nidhiStoryParagraphs = [
-  "I remember him as a shy, rather practical person, with an inclination towards theatre and music. He seemed serious about most things. He also informed me, quite confidently, that he was a great cook. A claim I would eventually have to investigate.",
-  "In the beginning, our conversations were hardly the stuff of great romance.",
-  "\"Hey, had dinner?\"",
-  "That was pretty much the opening line. Sometimes I wondered if we were getting to know each other or simply conducting a daily food survey.",
-  "But somewhere along the way, these little check-ins became phone calls. The calls became longer, stretching into an hour or sometimes more. We went from exchanging polite updates to having an endless supply of things to talk about. It was a rather gradual transformation, almost too ordinary to notice while it was happening.",
-  "Then there were the little things.",
-  "Once, he told me he wanted to match my pace while eating because I'm a slow eater. I found that rather sweet. Not everyone is willing to adjust their lunch schedule to accommodate someone else's relationship with food.",
-  "There were the journeys between Mumbai and Bengaluru, the weekends that seemed to pass rather quickly, and the inevitable business of saying goodbye and looking forward to the next visit.",
-  "I suppose familiarity is built through these things. Not necessarily through grand declarations or dramatic moments, but through repetition. Through remembering small details, sharing songs, laughing over ordinary things and slowly becoming part of each other's everyday routines.",
-  "Looking back, I find that it is often the smallest memories that stay. A familiar voice on the phone. An unexpected joke. Someone remembering that you take your time with dinner.",
-  "Perhaps there is no single way to describe how two people become a part of each other's lives. Sometimes it happens quietly, almost without announcement.",
-  "And somewhere between all those conversations, journeys and little moments, we found ourselves here."
+  "When I first spoke to Harshith, I thought he was shy, practical and interested in theatre and music. He also claimed to be a great cook. As it turns out, he wasn't exaggerating.",
+  "Our conversations began with “Hey, had dinner?” I did most of the talking; he stuck to dinner enquiries. Was he quiet or on a limited conversational data plan? He needed time to warm up. These days, getting him to stop talking might require a separate negotiation.",
+  "He was the first to say he loved me, surprising from someone so reserved. His love language, he said, was being there for the people he loves. Mine is words of affirmation. He shows up; I like hearing about it too. Fortunately, he's now generous with declarations of love. He's on an unlimited plan; I prefer smaller instalments. Different subscription models, same service provider.",
+  "Harshith is a planner who likes organising things and thinking ahead. His early dates were thoughtfully planned. He also loves movies; missing one is apparently not an option, and he'll fit it into the schedule. Do plans revolve around the day or movie timings?",
+  "He can turn a food conversation into a detailed explanation of its chemical composition. One minute we're discussing dinner; the next, I'm wondering if I've enrolled in a chemistry lecture. That's what happens when a good cook is also a chemistry enthusiast.",
+  "Then there are the gifts. He sends flowers, remembers little things I mention and surprises me. The ukulele was one such gift: knowing how much I love music, he gave me one. It showed me he pays attention. Apparently, he listens even when I'm not making a formal announcement.",
+  "We're not identical. Our tastes, choices and spending habits differ. As colleagues, we'd approach a project differently and need meetings to reach consensus. Yet we meet in the middle. He's accommodating and rarely says no to the little things I ask for. Sometimes teamwork means letting the other person have their way.",
+  "One of my favourite things he's said is that he wants to match my pace while eating because I'm a slow eater. It stayed with me. Perhaps that's what I appreciate most: the little ways he makes room for me. No rushing, no keeping score, just enjoying the meal together.",
+  "I can't pinpoint when he went from someone I was getting to know to someone familiar. Somewhere between conversations, flowers, movie plans, food science lectures and declarations of love, he became a fixture in my everyday life. He was simply part of the routine.",
+  "So here we are: the once-shy gentleman is now expressive, occasionally overconfident, movie-loving and enthusiastic about food chemistry. He can back up his claims in the kitchen. Amid our differences, we've found a rhythm that works.",
+  "There are movies to catch, conversations to have, meals to enjoy and, judging by his enthusiasm, more food science lectures to attend. I suppose this is what I've signed up for. And honestly, I wouldn't have it any other way."
 ];
 
 // Shows roughly the first four lines of a story with a Read more / Read less toggle.
@@ -137,7 +136,7 @@ export const OurLoveStory = () => {
           id="nidhi-story"
           eyebrow="Nidhi’s story"
           eyebrowClass="text-emerald-300"
-          title="The Things We Remember"
+          title="My Side of the Story"
           titleClass="text-emerald-200"
           paragraphs={nidhiStoryParagraphs}
           accentClass="border-emerald-400/50 bg-slate-900/80 text-emerald-200 hover:bg-slate-800 hover:text-white"

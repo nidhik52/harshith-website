@@ -1,6 +1,6 @@
 import React from "react";
 import { useWedding } from "../context/WeddingContext";
-import { HogwartsClock } from "./HogwartsClock";
+import { AgamottoCountdown } from "./AgamottoCountdown";
 import { 
   Calendar, 
   MapPin, 
@@ -143,8 +143,8 @@ export const HomeHero = ({
                 "Rooted in tradition, blessed by the sea, united in love."
               </p>
 
-              {/* Countdown: four gilded celestial dials */}
-              <HogwartsClock target={weddingDetails.muhurthamAt || weddingDetails.weddingDate} />
+              {/* Countdown: golden eye amulet + metallic digital timer */}
+              <AgamottoCountdown target={weddingDetails.muhurthamAt || weddingDetails.weddingDate} />
 
               {/* Quick Action Buttons */}
               <div className="flex flex-wrap items-center justify-center gap-3">

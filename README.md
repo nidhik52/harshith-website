@@ -58,10 +58,10 @@ Always-on magic:
   phones and tablets keep their normal touch behaviour).
 * **Golden Snitch** – every 25–45 seconds the Snitch darts across the screen, hovers, and zips away with a seeker
   on a broom in pursuit. It never blocks clicks and pauses while a window is open.
-* **Live Muhurtham clock** – the painted clock (`public/hogwarts-clock.jpg`) comes alive: the gears turn, sand
-  streams through the hourglass, light sweeps round the rune ring, candles and fire flicker, the medallions catch
-  the light and the ember digits count down to **13 December 2026, 12:21 PM IST**
-  (editable: Admin Suite → Edit Portal Sections → Ceremonies).
+* **Golden eye countdown** – a golden eye amulet (an original drawing) sits above a brushed-metal digital timer
+  that counts down to **13 December 2026, 12:21 PM IST** (editable: Admin Suite → Edit Portal Sections →
+  Ceremonies). Tap the eye: its golden strands swing open and the green stone at its centre lights up and glows.
+  Tap again: the eye closes and the glow fades.
 
 ## Guest accounts
 
@@ -108,7 +108,7 @@ npm run live-check     # read-only smoke test of the LIVE site (run after every 
 | **Unit & component** (34) | Photo validation & Drive links, safe file names, hashing, migration planning & import/export, usernames, countdown maths (IST), game validation, map-link clean-up, story Read more, horizontal rails, RSVP removal | **34 / 34 pass** |
 | **Security Rules** (24) | Anonymous & outsider access denied; guests read shared content only; guests upload/delete only their own photos; one quiz result per round, ≤ 100 pts; admins manage everything; invalid photo metadata and storage paths rejected; uploads limited to images ≤ 15 MB and immutable; self-registration only with the right invitation code and never as admin; invitation code private | **24 / 24 pass** |
 | **Service integration** (16) | Real upload with progress → download → duplicate refused → delete removes file and record; Drive links; admin creates guest logins without losing their session; guest player profile & quiz; revoked guests lose access; migration skips existing data, is idempotent, overwrites only on request | **16 / 16 pass** |
-| **End-to-end browser** (33 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; four horizontal rails; Explore intact; live clock ticking & moving parts; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos (light circle) → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **33 / 33 pass** |
+| **End-to-end browser** (33 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; four horizontal rails; Explore intact; golden eye opens/closes, glow on/off & metallic timer ticking; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos (light circle) → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **33 / 33 pass** |
 | **Accessibility** (axe-core, WCAG 2 A/AA) | Login, portal (dark and light), Admin Suite | **0 violations** (13 found and fixed: dish cards, unlabelled admin fields, contrast) |
 | **Offline** | Network drops mid-visit | Offline banner, portal stays usable, recovers |
 | **Load** | 50 / 100 / 250 / 500 guests at once (sign-in, all content, 4 photos, a quiz) | **0 errors** at every level (5,500 backend requests at 500) |

@@ -836,25 +836,29 @@ html.vt-lumos-fade::view-transition-new(root) {
 }
 
 /* ==========================================================
-   Live magical Muhurtham clock (painted clock + motion layers)
+   Muhurtham countdown: golden eye amulet + metallic digital timer
    ========================================================== */
-.hogwarts-clock {
+.agamotto {
   position: relative;
   width: 100%;
   max-width: 26rem;
   margin: 0 auto 1.5rem;
-  padding: 0.85rem 0 0.8rem;
+  padding: 0.9rem 0.75rem 0.9rem;
   border-radius: 1.5rem;
-  border: 1px solid rgba(201, 160, 82, 0.45);
-  overflow: hidden;
-  background: linear-gradient(180deg, #1b120b, #0d0805);
-  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.9), 0 0 40px -18px rgba(255, 170, 70, 0.45);
+  border: 1px solid rgba(201, 160, 82, 0.4);
+  background:
+    radial-gradient(60% 45% at 50% 38%, rgba(43, 212, 107, 0), transparent 70%),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(5, 14, 24, 0.96));
+  box-shadow: 0 28px 60px -30px rgba(0, 0, 0, 0.9);
+  transition: box-shadow 1.2s ease, border-color 1.2s ease;
+}
+.agamotto.is-open {
+  border-color: rgba(110, 255, 160, 0.45);
+  box-shadow: 0 28px 60px -30px rgba(0, 0, 0, 0.9), 0 0 60px -10px rgba(43, 212, 107, 0.55);
 }
 
-.hc-title {
-  position: relative;
-  margin: 0 0 0.5rem;
-  padding: 0 1rem;
+.agm-title {
+  margin: 0 0 0.25rem;
   text-align: center;
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
@@ -862,119 +866,170 @@ html.vt-lumos-fade::view-transition-new(root) {
   color: #f3dfa6;
 }
 
-.hc-svg {
+.agm-eye {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 1rem;
+  cursor: pointer;
+}
+.agm-eye:focus-visible {
+  outline: 2px solid #7dffa6;
+  outline-offset: 4px;
+}
+.agm-eye svg {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 520 / 572;
+  overflow: visible;
+  transition: filter 1.2s ease;
+}
+.agamotto.is-open .agm-eye svg {
+  filter: drop-shadow(0 0 18px rgba(60, 255, 130, 0.55));
+}
+.agm-hint {
+  display: block;
+  margin-top: -0.4rem;
+  text-align: center;
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(212, 175, 55, 0.75);
+  transition: color 0.6s ease;
+}
+.agamotto.is-open .agm-hint { color: rgba(140, 255, 180, 0.85); }
+
+/* moving parts (SVG, transformed in view-box coordinates) */
+.agm-strand,
+.agm-half,
+.agm-cage,
+.agm-rays,
+.agm-stone,
+.agm-stone-glow,
+.agm-mote {
+  transform-box: view-box;
 }
 
-.hc-date {
+.agm-strand {
+  transition: transform 1.25s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.agamotto.is-open .agm-strand { transform: rotate(var(--agm-open)); }
+
+.agm-cage { transition: transform 1.4s cubic-bezier(0.65, 0, 0.25, 1); }
+.agamotto.is-open .agm-cage { transform: rotate(28deg); }
+
+.agm-half { transition: transform 1.1s cubic-bezier(0.65, 0, 0.25, 1) 0.15s; }
+.agamotto.is-open .agm-half.left { transform: translateX(-26px) scaleX(0.22); }
+.agamotto.is-open .agm-half.right { transform: translateX(26px) scaleX(0.22); }
+
+.agm-stone {
+  transform-origin: 200px 152px;
+  filter: brightness(0.32) saturate(0.6);
+  transition: filter 1.2s ease 0.4s;
+}
+.agamotto.is-open .agm-stone {
+  filter: brightness(1.15) saturate(1.2);
+  animation: agm-pulse 2.6s ease-in-out 1.4s infinite;
+}
+.agm-facets { opacity: 0.25; transition: opacity 1.2s ease 0.4s; }
+.agamotto.is-open .agm-facets { opacity: 1; }
+
+.agm-stone-glow,
+.agm-aura,
+.agm-rays {
+  opacity: 0;
+  transition: opacity 1.2s ease 0.5s;
+}
+.agamotto.is-open .agm-stone-glow { opacity: 1; }
+.agamotto.is-open .agm-aura { opacity: 0.85; }
+.agamotto.is-open .agm-rays { opacity: 1; animation: agm-spin 24s linear infinite; }
+
+.agm-mote { opacity: 0; }
+.agamotto.is-open .agm-mote {
+  animation: agm-mote 3s ease-in-out infinite;
+  transform-origin: 200px 152px;
+}
+
+/* metallic digital countdown */
+.agm-timer {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(0.15rem, 1.5vw, 0.45rem);
+  margin: 0.6rem auto 0;
+  padding: 0.6rem 0.75rem 0.45rem;
+  max-width: 22rem;
+  border-radius: 0.9rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 40%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #2b2f36, #14171c);
+  border: 1px solid #6d7480;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 6px rgba(0, 0, 0, 0.6), 0 6px 18px -8px rgba(0, 0, 0, 0.8);
+}
+.agm-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.agm-digits,
+.agm-colon {
+  font-family: 'Orbitron', 'Montserrat', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.45rem, 6.5vw, 2rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #ffffff 0%, #d9dee6 30%, #8c95a3 52%, #eef1f5 70%, #a7afbb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
+  transition: filter 1s ease;
+}
+.agm-digits { animation: agm-tick 360ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.agm-colon { opacity: 0.7; }
+.agamotto.is-open .agm-digits,
+.agamotto.is-open .agm-colon {
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 6px rgba(80, 255, 140, 0.55));
+}
+.agm-label {
+  margin-top: 0.15rem;
+  font-size: 0.55rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #9aa3b0;
+}
+.agm-date {
   margin: 0.55rem 0 0;
-  padding: 0 1rem;
   text-align: center;
   font-size: 0.68rem;
   letter-spacing: 0.08em;
-  color: rgba(255, 207, 115, 0.85);
+  color: rgba(212, 175, 55, 0.85);
 }
 
-.lc-gear,
-.lc-rune-sweep,
-.lc-glint,
-.lc-mote,
-.lc-spark,
-.lc-breathe,
-.lc-tick,
-.lc-flicker-a,
-.lc-flicker-b {
-  transform-box: view-box;
+@keyframes agm-spin { to { transform: rotate(360deg); } }
+@keyframes agm-pulse {
+  0%, 100% { filter: brightness(1.1) saturate(1.2); }
+  50% { filter: brightness(1.45) saturate(1.35); }
 }
-.lc-gear { animation: hc-spin 22s linear infinite; }
-.lc-gear.hc-turn-slow { animation-duration: 30s; }
-.lc-gear.reverse { animation-direction: reverse; }
-.lc-rune-sweep { animation: hc-spin 9s linear infinite; }
-.lc-rune-glint { animation: lc-glint-pulse 4s ease-in-out infinite; opacity: 0; }
-
-.lc-sand { animation: lc-sand-fall 0.5s linear infinite; }
-.lc-sand.slow { animation-duration: 0.8s; }
-.lc-mote { animation: lc-mote 2.6s ease-in-out infinite; opacity: 0; }
-.lc-breathe { animation: lc-breathe 3.2s ease-in-out infinite; transform-origin: center; }
-
-.lc-glint { animation: lc-sweep 5s ease-in-out infinite; }
-.lc-glint-b { animation-delay: 1.6s; }
-.lc-glint-c { animation-delay: 3.2s; }
-.lc-tick { animation: lc-tick 900ms ease-out forwards; opacity: 0; }
-
-.lc-flicker-a { animation: lc-flicker 1.7s ease-in-out infinite alternate; }
-.lc-flicker-b { animation: lc-flicker 2.3s ease-in-out infinite alternate-reverse; }
-
-.lc-digits {
-  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
-  font-weight: 700;
-  font-size: 31px;
-  letter-spacing: 1px;
-  font-variant-numeric: tabular-nums lining-nums;
-  animation: hc-flicker 2.4s ease-in-out infinite;
+@keyframes agm-mote {
+  0% { opacity: 0; transform: rotate(0deg) scale(0.8); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(40deg) scale(1.1); }
 }
-.lc-digits.small { font-size: 26px; }
-.lc-days {
-  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
-  font-weight: 700;
-  font-size: 10px;
-  letter-spacing: 3px;
-  fill: #ffb54d;
-  opacity: 0.85;
-}
-.lc-spark { animation: lc-spark 1.6s ease-out infinite; opacity: 0; }
-
-@keyframes hc-spin { to { transform: rotate(360deg); } }
-@keyframes hc-flicker {
-  0%, 100% { opacity: 1; }
-  45% { opacity: 0.85; }
-  50% { opacity: 0.97; }
-  72% { opacity: 0.9; }
-}
-@keyframes lc-sand-fall { to { stroke-dashoffset: -6; } }
-@keyframes lc-mote {
-  0% { opacity: 0; transform: translateY(0); }
-  30% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(18px); }
-}
-@keyframes lc-breathe {
-  0%, 100% { opacity: 0.25; }
-  50% { opacity: 0.6; }
-}
-@keyframes lc-sweep {
-  0% { transform: translateX(-10px); opacity: 0; }
-  15% { opacity: 1; }
-  45% { transform: translateX(110px); opacity: 0; }
-  100% { transform: translateX(110px); opacity: 0; }
-}
-@keyframes lc-tick {
-  0% { opacity: 0.55; }
-  100% { opacity: 0; }
-}
-@keyframes lc-glint-pulse {
-  0%, 70%, 100% { opacity: 0; }
-  80% { opacity: 1; }
-}
-@keyframes lc-flicker {
-  0% { opacity: 0.55; }
-  30% { opacity: 0.85; }
-  55% { opacity: 0.6; }
-  80% { opacity: 1; }
-  100% { opacity: 0.7; }
-}
-@keyframes lc-spark {
-  0% { transform: translateY(0); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translateY(-38px); opacity: 0; }
+@keyframes agm-tick {
+  from { opacity: 0.2; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lc-gear, .lc-rune-sweep, .lc-rune-glint, .lc-sand, .lc-mote, .lc-breathe, .lc-glint,
-  .lc-tick, .lc-flicker-a, .lc-flicker-b, .lc-digits, .lc-spark { animation: none; }
-  .lc-spark, .lc-mote, .lc-rune-glint { opacity: 0; }
+  .agm-strand, .agm-cage, .agm-half, .agm-stone, .agm-facets, .agm-stone-glow, .agm-aura, .agm-rays { transition-duration: 0.2s; transition-delay: 0s; }
+  .agamotto.is-open .agm-rays, .agamotto.is-open .agm-stone, .agamotto.is-open .agm-mote, .agm-digits { animation: none; }
 }
 
 /* ---------- Golden Snitch & seeker ---------- */

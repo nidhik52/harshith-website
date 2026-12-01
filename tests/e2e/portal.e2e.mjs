@@ -266,28 +266,35 @@ const main = async () => {
       await card.waitFor({ state: "detached", timeout: 20000 });
     });
 
-    await step("the enchanted clock counts down to 12:21 PM IST with moving dials", async () => {
-      const timer = guest.getByRole("timer");
-      await timer.scrollIntoViewIfNeeded();
+    await step("the golden eye opens to reveal the glowing stone, and the metallic timer ticks to 12:21 PM IST", async () => {
+      const amulet = guest.locator("figure.agamotto");
+      await amulet.scrollIntoViewIfNeeded();
       await guest.bringToFront();
-      assert.match(await timer.locator(".hc-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
-      const first = await timer.locator(".lc-digits").textContent();
-      assert.match(first, /^\d{2}:\d{2}:\d{2}$/);
-      assert.match(await timer.locator(".lc-days").textContent(), /^\d+ DAYS?$/);
-      await guest.waitForFunction(
-        (prev) => document.querySelector("[role=timer] .lc-digits")?.textContent !== prev,
-        first,
-        { timeout: 5000 }
-      );
-      // The painted clock is the stage, and its parts move.
-      assert.equal(await timer.locator("image").first().getAttribute("href"), "/hogwarts-clock.jpg");
-      assert.equal(await timer.locator(".lc-gear").count(), 2, "both painted gears turn");
-      assert.equal(await timer.locator(".lc-gear").first().evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
-      assert.equal(await timer.locator(".lc-rune-sweep").evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
-      assert.equal(await timer.locator(".lc-sand").first().evaluate((el) => getComputedStyle(el).animationName), "lc-sand-fall");
-      const imgOk = await guest.evaluate(() => fetch("/hogwarts-clock.jpg").then((r) => r.ok && r.headers.get("content-type").includes("image")));
-      assert.equal(imgOk, true, "clock image is served");
+      const timer = guest.getByRole("timer");
+      assert.match(await amulet.locator(".agm-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
+      assert.equal(await timer.locator(".agm-digits").count(), 4, "days, hours, minutes and seconds");
+      const secs = () => document.querySelectorAll("[role=timer] .agm-digits")[3]?.textContent;
+      const first = await guest.evaluate(secs);
+      assert.match(first, /^\d{2}$/);
+      await guest.waitForFunction((prev) => document.querySelectorAll("[role=timer] .agm-digits")[3]?.textContent !== prev, first, {
+        timeout: 5000
+      });
+      // Closed: the stone is dormant. Tap the eye: it opens and the stone glows.
+      const eye = amulet.locator(".agm-eye");
+      assert.equal(await eye.getAttribute("aria-pressed"), "false");
+      const glow = () => amulet.locator(".agm-stone-glow").evaluate((el) => Number(getComputedStyle(el).opacity));
+      await eye.click();
+      assert.equal(await eye.getAttribute("aria-pressed"), "true");
+      assert.match(await amulet.getAttribute("class"), /is-open/);
+      await guest.waitForTimeout(2200);
+      assert.ok((await glow()) > 0.9, "the time stone glows when the eye is open");
       await timer.screenshot({ path: join(SHOTS, "07-clock.png") });
+      await amulet.screenshot({ path: join(SHOTS, "07b-eye-open.png") });
+      // Tap again: the eye closes and the glow stops.
+      await eye.click();
+      assert.equal(await eye.getAttribute("aria-pressed"), "false");
+      await guest.waitForTimeout(2200);
+      assert.ok((await glow()) < 0.05, "the glow stops when the eye closes");
     });
 
     await step("Floo Network played when the portal appeared after sign-in", async () => {
