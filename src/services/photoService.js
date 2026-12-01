@@ -74,9 +74,11 @@ export const PHOTO_CATEGORIES = [
   "Card",
   "Childhood Memories",
   "Pre Wedding",
+  "Mehendi",
   "Haldi",
   "Phool Muddi",
   "Marriage",
+  "The Grand Reception",
   "Lovely Memories"
 ];
 

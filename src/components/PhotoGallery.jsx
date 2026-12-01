@@ -13,6 +13,8 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
+  Images,
+  ArrowRight,
   Play,
   Music
 } from "lucide-react";
@@ -42,7 +44,7 @@ const REPARO_TILES = Array.from({ length: 9 }, (_, i) => ({
 // Gallery media with graceful fallback: retries a fresh Storage URL once, then
 // shows a placeholder. Photos render as images; videos as a still frame on the
 // card and a player when opened (`controls`); audio as a card with a player.
-const GalleryImage = ({ photo, className, alt, eager = false, controls = false }) => {
+const GalleryImage = ({ photo, className, alt, eager = false, controls = false, badge = true }) => {
   const { firebase } = useWedding();
   const [src, setSrc] = useState(() => photoDisplayUrl(photo));
   const [failed, setFailed] = useState(false);
@@ -99,11 +101,11 @@ const GalleryImage = ({ photo, className, alt, eager = false, controls = false }
       <>
         {/* #t= shows a frame from half a second in as the card's still */}
         <video src={`${src}#t=0.5`} muted playsInline preload="metadata" onError={onError} className={className} aria-hidden="true" tabIndex={-1} data-testid="gallery-video" />
-        <span className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
+        {badge && <span className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
           <span className="p-3.5 rounded-full bg-slate-950/70 border border-amber-400/60 text-amber-200 shadow-[0_0_24px_rgba(212,175,55,0.35)]">
             <Play className="w-6 h-6 translate-x-0.5" fill="currentColor" />
           </span>
-        </span>
+        </span>}
       </>
     );
   }
@@ -364,6 +366,25 @@ const AddPhotosModal = ({ onClose, origin }) => {
 };
 
 // ---------------- Gallery ----------------
+
+// Cover for a category box: its newest photo, else a video frame, else whatever is there.
+const categoryCover = (items) =>
+  items.find((p) => mediaKindOf(p) === "image" && p.source !== "drive-folder") ||
+  items.find((p) => mediaKindOf(p) === "video") ||
+  items[0] ||
+  null;
+
+const countLabel = (items) => {
+  const n = { image: 0, video: 0, audio: 0 };
+  items.forEach((p) => {
+    n[mediaKindOf(p)] += 1;
+  });
+  const parts = [];
+  if (n.image) parts.push(`${n.image} photo${n.image > 1 ? "s" : ""}`);
+  if (n.video) parts.push(`${n.video} video${n.video > 1 ? "s" : ""}`);
+  if (n.audio) parts.push(`${n.audio} recording${n.audio > 1 ? "s" : ""}`);
+  return parts.join(" · ");
+};
 export const PhotoGallery = () => {
   const { photos, deletePhoto, currentUser } = useWedding();
   const isAdmin = currentUser?.role === "admin";
@@ -377,19 +398,19 @@ export const PhotoGallery = () => {
   const lightboxRef = usePortkey(lightboxOrigin);
   const [deletingId, setDeletingId] = useState(null);
 
-  // "All Memories" shows one box per category (its newest memory, as photos
-  // arrive newest first); choosing a category shows everything in it.
-  const onePerCategory = (list) => {
-    const seen = new Set();
-    return list.filter((p) => {
-      const cat = p.category || "Lovely Memories";
-      if (seen.has(cat)) return false;
-      seen.add(cat);
-      return true;
-    });
+  // "All Memories" shows one box per category: the category as its heading and
+  // its newest photo as the cover (photos arrive newest first). Choosing a
+  // category – or clicking its box – shows everything in it.
+  const extraCategories = [...new Set(photos.map((p) => p.category).filter((c) => c && !PHOTO_CATEGORIES.includes(c)))];
+  const categoryBoxes = [...PHOTO_CATEGORIES, ...extraCategories].map((name) => {
+    const items = photos.filter((p) => (p.category || "Lovely Memories") === name);
+    return { name, items, cover: categoryCover(items) };
+  });
+  const filteredPhotos = selectedCategory === "all" ? [] : photos.filter((p) => p.category === selectedCategory);
+  const openCategory = (name) => {
+    setSelectedCategory(name);
+    requestAnimationFrame(() => document.getElementById("gallery")?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
-  const filteredPhotos =
-    selectedCategory === "all" ? onePerCategory(photos) : photos.filter((p) => p.category === selectedCategory);
 
   const closeLightbox = useCallback(() => setActivePhoto(null), []);
   useEffect(() => {
@@ -453,7 +474,46 @@ export const PhotoGallery = () => {
         ))}
       </div>
 
-      {filteredPhotos.length === 0 ? (
+      {selectedCategory === "all" ? (
+        <HorizontalScroller label="Visual memories gallery">
+          {categoryBoxes.map(({ name, items, cover }) => (
+            <button
+              key={name}
+              type="button"
+              data-testid="category-box"
+              onClick={() => openCategory(name)}
+              aria-label={`Open ${name}${items.length ? `, ${countLabel(items)}` : ", no memories yet"}`}
+              className="leviosa flex-shrink-0 w-[min(300px,80vw)] sm:w-[340px] snap-start group relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-[#D4AF37]/50 shadow-xl transition-all duration-300 flex flex-col text-left"
+            >
+              <div className="relative aspect-4/3 overflow-hidden w-full">
+                {cover ? (
+                  <GalleryImage
+                    photo={cover}
+                    alt=""
+                    badge={false}
+                    className={`${mediaKindOf(cover) === "image" ? "watercolor-memory " : ""}w-full h-full object-cover group-hover:scale-105 transition-transform duration-500`}
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#0F4C81]/45 via-slate-950 to-[#2E6F40]/45 text-amber-200/80">
+                    <Images className="w-10 h-10" />
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity pointer-events-none" />
+              </div>
+              <div className="p-4 bg-slate-900/95 flex-1 flex flex-col justify-between w-full">
+                <div>
+                  <h4 className="font-playfair text-lg font-bold text-white group-hover:text-amber-300 transition-colors">{name}</h4>
+                  <p className="text-xs text-slate-400 mt-1">{items.length ? countLabel(items) : "No memories yet – be the first to add one"}</p>
+                </div>
+                <div className="mt-3 pt-2 border-t border-slate-800 flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                  <span>{items.length ? "View all" : "Open"}</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+            </button>
+          ))}
+        </HorizontalScroller>
+      ) : filteredPhotos.length === 0 ? (
         <div className="text-center py-12 rounded-3xl border border-dashed border-slate-700 text-slate-400 text-sm">
           {photos.length === 0 ? "No memories have been added yet." : "No photos in this category yet."}
         </div>

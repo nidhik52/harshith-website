@@ -201,6 +201,7 @@ const main = async () => {
       await admin.getByRole("button", { name: /^upload$/i }).click();
       await admin.getByLabel("Uploaded").waitFor({ timeout: 30000 });
       await admin.getByRole("button", { name: "Close" }).first().click();
+      await showCategory(admin, "Pre Wedding");
       await admin.getByRole("heading", { name: photoTitle }).waitFor();
     });
 
@@ -257,14 +258,25 @@ const main = async () => {
       assert.equal(await adminCard.getByRole("button", { name: /remove/i }).count(), 0);
     });
 
-    await step("All Memories shows one box per category; a category shows all of its memories", async () => {
+    await step("All Memories shows one box per category, headed by the category with its own cover", async () => {
       await showCategory(guest, "All Memories");
-      const badges = await guest.getByTestId("gallery-card").evaluateAll((cards) =>
-        cards.map((c) => c.querySelector("button .rounded-full")?.textContent?.trim())
-      );
-      assert.ok(badges.length >= 2, `expected several categories, saw ${badges.join(", ")}`);
-      assert.equal(new Set(badges).size, badges.length, `one box per category (${badges.join(", ")})`);
-      await showCategory(guest, "Pre Wedding");
+      const boxes = guest.getByTestId("category-box");
+      const headings = await boxes.locator("h4").allTextContents();
+      assert.deepEqual(headings.slice(0, 9), [
+        "Card", "Childhood Memories", "Pre Wedding", "Mehendi", "Haldi", "Phool Muddi", "Marriage", "The Grand Reception", "Lovely Memories"
+      ]);
+      assert.equal(new Set(headings).size, headings.length, "each category appears once");
+      const preWedding = boxes.filter({ has: guest.getByRole("heading", { name: /^pre wedding$/i }) });
+      assert.equal(await preWedding.locator("img").count(), 1, "Pre Wedding has a cover photo");
+      assert.match(await preWedding.textContent(), /\d+ photos?/);
+      const mehendi = boxes.filter({ has: guest.getByRole("heading", { name: /^mehendi$/i }) });
+      assert.match(await mehendi.textContent(), /no memories yet/i);
+      await preWedding.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await guest.waitForTimeout(500);
+      await guest.screenshot({ path: join(SHOTS, "05b-categories.png") });
+      // Clicking a box opens that category with all of its memories.
+      await preWedding.click();
+      assert.equal(await guest.getByRole("tab", { name: "Pre Wedding" }).getAttribute("aria-selected"), "true");
       assert.ok((await guest.getByTestId("gallery-card").count()) >= 2, "the Pre Wedding category shows all its photos");
     });
 
