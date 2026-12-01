@@ -266,7 +266,7 @@ const main = async () => {
       await card.waitFor({ state: "detached", timeout: 20000 });
     });
 
-    await step("the golden eye opens to reveal the glowing stone, and the metallic timer ticks to 12:21 PM IST", async () => {
+    await step("the golden eye opens to reveal the glowing stone, and the timer ticks to 12:21 PM IST", async () => {
       const amulet = guest.locator("figure.agamotto");
       await amulet.scrollIntoViewIfNeeded();
       await guest.bringToFront();
