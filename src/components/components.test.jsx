@@ -50,7 +50,7 @@ describe("Our love story", () => {
     expect(story.querySelector(".story-body .line-clamp-4")).toBeNull();
     expect(story.querySelectorAll(".story-body p").length).toBeGreaterThan(5);
     // The other story is independent.
-    expect(screen.getByRole("button", { name: /read more of the things we remember/i })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /read more of my side of the story/i })).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.click(screen.getByRole("button", { name: /read less of how i met your mother/i }));
     expect(screen.getAllByRole("button", { name: /read more/i })).toHaveLength(2);

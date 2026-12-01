@@ -836,145 +836,76 @@ html.vt-lumos-fade::view-transition-new(root) {
 }
 
 /* ==========================================================
-   Live magical Muhurtham clock (painted clock + motion layers)
+   Muhurtham clock: painted mother-of-pearl dial, IST hands, live countdown
    ========================================================== */
-.hogwarts-clock {
-  position: relative;
+.mclock {
   width: 100%;
-  max-width: 26rem;
+  max-width: 30rem;
   margin: 0 auto 1.5rem;
-  padding: 0.85rem 0 0.8rem;
-  border-radius: 1.5rem;
-  border: 1px solid rgba(201, 160, 82, 0.45);
-  overflow: hidden;
-  background: linear-gradient(180deg, #1b120b, #0d0805);
-  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.9), 0 0 40px -18px rgba(255, 170, 70, 0.45);
+  text-align: center;
 }
-
-.hc-title {
+.mclock-title {
+  margin: 0 0 0.75rem;
+  font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.1rem, 4.2vw, 1.45rem);
+  color: #e9cf86;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+.mclock-face {
   position: relative;
-  margin: 0 0 0.5rem;
-  padding: 0 1rem;
-  text-align: center;
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-style: italic;
-  font-size: clamp(1rem, 3.8vw, 1.2rem);
-  color: #f3dfa6;
-}
-
-.hc-svg {
-  display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 520 / 572;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 28px rgba(212, 175, 55, 0.28)) drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6));
 }
-
-.hc-date {
-  margin: 0.55rem 0 0;
-  padding: 0 1rem;
-  text-align: center;
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  color: rgba(255, 207, 115, 0.85);
+.mclock-face img,
+.mclock-face svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
 }
-
-.lc-gear,
-.lc-rune-sweep,
-.lc-glint,
-.lc-mote,
-.lc-spark,
-.lc-breathe,
-.lc-tick,
-.lc-flicker-a,
-.lc-flicker-b {
-  transform-box: view-box;
-}
-.lc-gear { animation: hc-spin 22s linear infinite; }
-.lc-gear.hc-turn-slow { animation-duration: 30s; }
-.lc-gear.reverse { animation-direction: reverse; }
-.lc-rune-sweep { animation: hc-spin 9s linear infinite; }
-.lc-rune-glint { animation: lc-glint-pulse 4s ease-in-out infinite; opacity: 0; }
-
-.lc-sand { animation: lc-sand-fall 0.5s linear infinite; }
-.lc-sand.slow { animation-duration: 0.8s; }
-.lc-mote { animation: lc-mote 2.6s ease-in-out infinite; opacity: 0; }
-.lc-breathe { animation: lc-breathe 3.2s ease-in-out infinite; transform-origin: center; }
-
-.lc-glint { animation: lc-sweep 5s ease-in-out infinite; }
-.lc-glint-b { animation-delay: 1.6s; }
-.lc-glint-c { animation-delay: 3.2s; }
-.lc-tick { animation: lc-tick 900ms ease-out forwards; opacity: 0; }
-
-.lc-flicker-a { animation: lc-flicker 1.7s ease-in-out infinite alternate; }
-.lc-flicker-b { animation: lc-flicker 2.3s ease-in-out infinite alternate-reverse; }
-
-.lc-digits {
-  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+.mclock-band {
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 700;
+  font-size: 37px;
+  letter-spacing: 0.5px;
+  dominant-baseline: central;
+  font-variant-numeric: lining-nums;
+}
+.mclock-band.upper {
   font-size: 31px;
-  letter-spacing: 1px;
-  font-variant-numeric: tabular-nums lining-nums;
-  animation: hc-flicker 2.4s ease-in-out infinite;
+  fill: #4a3112;
+  paint-order: stroke;
+  stroke: rgba(255, 246, 220, 0.55);
+  stroke-width: 2px;
 }
-.lc-digits.small { font-size: 26px; }
-.lc-days {
-  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
-  font-weight: 700;
-  font-size: 10px;
-  letter-spacing: 3px;
-  fill: #ffb54d;
-  opacity: 0.85;
+.mclock-band.lower {
+  fill: #ecca72;
+  paint-order: stroke;
+  stroke: rgba(10, 20, 40, 0.75);
+  stroke-width: 3px;
 }
-.lc-spark { animation: lc-spark 1.6s ease-out infinite; opacity: 0; }
-
-@keyframes hc-spin { to { transform: rotate(360deg); } }
-@keyframes hc-flicker {
-  0%, 100% { opacity: 1; }
-  45% { opacity: 0.85; }
-  50% { opacity: 0.97; }
-  72% { opacity: 0.9; }
+.mclock-hand { transform-box: view-box; }
+.mclock-hand.second { transition: transform 0.35s cubic-bezier(0.4, 2.2, 0.55, 1); }
+.mclock-date {
+  margin: 0.9rem 0 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(0.9rem, 3.4vw, 1.1rem);
+  color: #e9cf86;
 }
-@keyframes lc-sand-fall { to { stroke-dashoffset: -6; } }
-@keyframes lc-mote {
-  0% { opacity: 0; transform: translateY(0); }
-  30% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(18px); }
+html.lumos .mclock-title,
+html.lumos .mclock-date {
+  color: #7a5410;
+  text-shadow: none;
 }
-@keyframes lc-breathe {
-  0%, 100% { opacity: 0.25; }
-  50% { opacity: 0.6; }
+html.lumos .mclock-face {
+  filter: drop-shadow(0 0 24px rgba(184, 134, 11, 0.25)) drop-shadow(0 16px 26px rgba(90, 60, 10, 0.35));
 }
-@keyframes lc-sweep {
-  0% { transform: translateX(-10px); opacity: 0; }
-  15% { opacity: 1; }
-  45% { transform: translateX(110px); opacity: 0; }
-  100% { transform: translateX(110px); opacity: 0; }
-}
-@keyframes lc-tick {
-  0% { opacity: 0.55; }
-  100% { opacity: 0; }
-}
-@keyframes lc-glint-pulse {
-  0%, 70%, 100% { opacity: 0; }
-  80% { opacity: 1; }
-}
-@keyframes lc-flicker {
-  0% { opacity: 0.55; }
-  30% { opacity: 0.85; }
-  55% { opacity: 0.6; }
-  80% { opacity: 1; }
-  100% { opacity: 0.7; }
-}
-@keyframes lc-spark {
-  0% { transform: translateY(0); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translateY(-38px); opacity: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .lc-gear, .lc-rune-sweep, .lc-rune-glint, .lc-sand, .lc-mote, .lc-breathe, .lc-glint,
-  .lc-tick, .lc-flicker-a, .lc-flicker-b, .lc-digits, .lc-spark { animation: none; }
-  .lc-spark, .lc-mote, .lc-rune-glint { opacity: 0; }
+  .mclock-hand.second { transition: none; }
 }
 
 /* ---------- Golden Snitch & seeker ---------- */

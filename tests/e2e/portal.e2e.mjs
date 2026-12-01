@@ -266,28 +266,29 @@ const main = async () => {
       await card.waitFor({ state: "detached", timeout: 20000 });
     });
 
-    await step("the enchanted clock counts down to 12:21 PM IST with moving dials", async () => {
-      const timer = guest.getByRole("timer");
-      await timer.scrollIntoViewIfNeeded();
+    await step("the Muhurtham clock ticks to the current IST time and counts down to 12:21 PM IST", async () => {
+      const clock = guest.locator("figure.mclock");
+      await clock.scrollIntoViewIfNeeded();
       await guest.bringToFront();
-      assert.match(await timer.locator(".hc-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
-      const first = await timer.locator(".lc-digits").textContent();
-      assert.match(first, /^\d{2}:\d{2}:\d{2}$/);
-      assert.match(await timer.locator(".lc-days").textContent(), /^\d+ DAYS?$/);
-      await guest.waitForFunction(
-        (prev) => document.querySelector("[role=timer] .lc-digits")?.textContent !== prev,
-        first,
-        { timeout: 5000 }
-      );
-      // The painted clock is the stage, and its parts move.
-      assert.equal(await timer.locator("image").first().getAttribute("href"), "/hogwarts-clock.jpg");
-      assert.equal(await timer.locator(".lc-gear").count(), 2, "both painted gears turn");
-      assert.equal(await timer.locator(".lc-gear").first().evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
-      assert.equal(await timer.locator(".lc-rune-sweep").evaluate((el) => getComputedStyle(el).animationName), "hc-spin");
-      assert.equal(await timer.locator(".lc-sand").first().evaluate((el) => getComputedStyle(el).animationName), "lc-sand-fall");
-      const imgOk = await guest.evaluate(() => fetch("/hogwarts-clock.jpg").then((r) => r.ok && r.headers.get("content-type").includes("image")));
-      assert.equal(imgOk, true, "clock image is served");
-      await timer.screenshot({ path: join(SHOTS, "07-clock.png") });
+      assert.match(await clock.locator(".mclock-date").textContent(), /13 December 2026 at 12:21 pm IST/i);
+      const band = clock.locator(".mclock-band.upper textPath");
+      const first = await band.textContent();
+      assert.match(first, /^\d+ Days \| \d+ Hrs \| \d+ Mins \| \d+ Secs$/);
+      assert.equal(await clock.locator(".mclock-band.lower textPath").textContent(), first, "both bands show the countdown");
+      await guest.waitForFunction((prev) => document.querySelector(".mclock-band.upper textPath")?.textContent !== prev, first, { timeout: 5000 });
+      // The hands show the time in India.
+      const angles = await clock.locator(".mclock-hand").evaluateAll((els) => els.map((el) => parseFloat(el.style.transform.replace("rotate(", ""))));
+      const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+      const expectedHour = ((ist.getUTCHours() % 12) + ist.getUTCMinutes() / 60) * 30;
+      const diff = Math.abs((((angles[0] - expectedHour) % 360) + 540) % 360 - 180);
+      assert.ok(diff < 2, `hour hand at ${angles[0] % 360}° should be near ${expectedHour}° (IST)`);
+      const sec1 = angles[2];
+      await guest.waitForTimeout(1200);
+      const sec2 = await clock.locator(".mclock-hand.second").evaluate((el) => parseFloat(el.style.transform.replace("rotate(", "")));
+      assert.ok(sec2 > sec1, "the second hand ticks forward");
+      const imgOk = await guest.evaluate(() => fetch("/muhurtham-clock.webp").then((r) => r.ok && r.headers.get("content-type").includes("image")));
+      assert.equal(imgOk, true, "clock face image is served");
+      await clock.screenshot({ path: join(SHOTS, "07-clock.png") });
     });
 
     await step("Floo Network played when the portal appeared after sign-in", async () => {
