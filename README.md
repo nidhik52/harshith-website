@@ -192,7 +192,9 @@ the Mehendi event, Haldi, Phool Muddi, Marriage, the Reception event and Lovely 
 (the Mehendi and Reception categories always use the event names from Admin Suite → Event Details, and follow a
 rename), with its
 newest photo as the cover (a video frame if it only has videos) and a count of photos, videos and recordings.
-Categories without memories yet show a placeholder cover. Clicking a box, or a category button, shows everything in
+Every category always shows the artwork it was set up with (the default gallery content; for the Mehendi and
+Reception categories, that ceremony's picture from the Ceremonies section), even if the stored copy was removed.
+These defaults are read-only; photos people add appear alongside them. Clicking a box, or a category button, shows everything in
 that category.
 
 Everyone on the guest list can add memories: photos (JPEG, PNG, WebP, GIF, HEIC, AVIF) up to **50 MB**, videos (MP4,

@@ -266,6 +266,11 @@ const main = async () => {
         "Card", "Childhood Memories", "Pre Wedding", "Mehendi Ceremony", "Haldi", "Phool Muddi", "Marriage", "Grand Wedding Reception", "Lovely Memories"
       ]);
       assert.equal(new Set(headings).size, headings.length, "each category appears once");
+      // Every category shows its default artwork as the cover.
+      for (const heading of headings.slice(0, 9)) {
+        const box = boxes.filter({ has: guest.getByRole("heading", { name: heading, exact: true }) });
+        assert.equal(await box.locator("img").count(), 1, `${heading} has a cover picture`);
+      }
       const preWedding = boxes.filter({ has: guest.getByRole("heading", { name: /^pre wedding$/i }) });
       assert.equal(await preWedding.locator("img").count(), 1, "Pre Wedding has a cover photo");
       assert.match(await preWedding.textContent(), /\d+ photos?/);
@@ -383,6 +388,12 @@ const main = async () => {
         headers: owner,
         body: JSON.stringify({ fields: { ceremonyPhotosAdded: { booleanValue: false } } })
       });
+      // A default artwork whose stored copy was removed is still shown, read-only.
+      await fetch(`${docs}/photos/ph-4`, { method: "DELETE", headers: owner });
+      await showCategory(guest, "Haldi");
+      const haldi = guest.getByTestId("gallery-card").filter({ hasText: "Golden Haldi Blessings" });
+      await haldi.locator("img").waitFor({ timeout: 10000 });
+      assert.equal(await haldi.getByRole("button", { name: /remove/i }).count(), 0);
       // Even before any admin opens the site, guests see the ceremony picture in that category.
       await showCategory(guest, "Grand Wedding Reception");
       await guest.getByTestId("gallery-card").filter({ hasText: "Grand Wedding Reception" }).locator("img").waitFor({ timeout: 10000 });

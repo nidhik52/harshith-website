@@ -19,6 +19,7 @@ import {
   Music
 } from "lucide-react";
 import { HorizontalScroller } from "./HorizontalScroller";
+import { INITIAL_PHOTOS } from "../data/mockData";
 import { castProtego, evanesco, portkeyTug, usePortkey } from "./magic/spells";
 import {
   galleryCategories,
@@ -410,25 +411,33 @@ export const PhotoGallery = () => {
   // Ceremony categories (Mehendi, Reception) take their names from the events.
   const baseCategories = useMemo(() => galleryCategories(events), [events]);
   const keyOf = (photo) => categoryKeyOf(photo, baseCategories);
-  // A ceremony category (Mehendi, Reception) with nothing in it yet shows that
-  // event's own picture from the Ceremonies section, so it is never empty. It is
-  // read-only and disappears once real memories are added to the category.
+  // Every category always shows the artwork it was set up with (the default
+  // gallery content), even if that stored copy is missing or was removed. For
+  // the Mehendi and Reception categories it is the event's own picture from the
+  // Ceremonies section. These defaults are read-only; anything people add is
+  // shown alongside them, and a stored copy of the same picture is not repeated.
   const photos = useMemo(() => {
-    const fallbacks = baseCategories
-      .filter((c) => c.eventId && !storedPhotos.some((p) => categoryKeyOf(p, baseCategories) === c.key))
-      .map((c) => ({ c, event: events.find((e) => e.id === c.eventId) }))
-      .filter(({ event }) => event?.coverImage)
-      .map(({ c, event }) => ({
-        id: `event-cover-${event.id}`,
-        title: event.name || c.label,
-        category: c.label,
-        categoryKey: c.key,
-        url: event.coverImage,
-        source: "url",
-        caption: event.badge ? `${event.badge}${event.date ? ` · ${event.date}` : ""}` : event.date || "",
-        fromCeremony: true
-      }));
-    return [...storedPhotos, ...fallbacks];
+    const defaults = INITIAL_PHOTOS.flatMap((d) => {
+      const key = categoryKeyOf(d, baseCategories);
+      const cat = baseCategories.find((c) => c.key === key);
+      const event = cat?.eventId ? events.find((e) => e.id === cat.eventId) : null;
+      const url = event?.coverImage || d.url;
+      const already = storedPhotos.some((p) => p.id === d.id || (categoryKeyOf(p, baseCategories) === key && p.url === url));
+      if (already || !url) return [];
+      return [
+        {
+          ...d,
+          id: `default-${d.id}`,
+          title: event?.name || d.title,
+          category: cat?.label || d.category,
+          categoryKey: key,
+          url,
+          source: "url",
+          fromCeremony: true
+        }
+      ];
+    });
+    return [...storedPhotos, ...defaults];
   }, [storedPhotos, events, baseCategories]);
   const extraCategories = [...new Set(photos.map(keyOf))]
     .filter((k) => !baseCategories.some((c) => c.key === k))
