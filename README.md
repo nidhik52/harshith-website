@@ -110,10 +110,10 @@ npm run live-check     # read-only smoke test of the LIVE site (run after every 
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| **Unit & component** (34) | Photo validation & Drive links, safe file names, hashing, migration planning & import/export, usernames, countdown maths (IST), game validation, map-link clean-up, story Read more, horizontal rails, RSVP removal | **34 / 34 pass** |
-| **Security Rules** (24) | Anonymous & outsider access denied; guests read shared content only; guests upload/delete only their own photos; one quiz result per round, ≤ 100 pts; admins manage everything; invalid photo metadata and storage paths rejected; uploads limited to images ≤ 15 MB and immutable; self-registration only with the right invitation code and never as admin; invitation code private | **24 / 24 pass** |
-| **Service integration** (16) | Real upload with progress → download → duplicate refused → delete removes file and record; Drive links; admin creates guest logins without losing their session; guest player profile & quiz; revoked guests lose access; migration skips existing data, is idempotent, overwrites only on request | **16 / 16 pass** |
-| **End-to-end browser** (34 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; a Listen button per story (one pauses the other); four horizontal rails; Explore intact; Muhurtham clock: IST hands ticking & live countdown bands; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos (stag patronus + light circle) → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **34 / 34 pass** |
+| **Unit & component** (38) | Photo, video & audio validation and Drive links, safe file names, hashing, migration planning & import/export, usernames, countdown maths (IST), game validation, map-link clean-up, story Read more, horizontal rails, RSVP removal | **38 / 38 pass** |
+| **Security Rules** (27) | Anonymous & outsider access denied; guests read shared content only; guests upload/delete only their own photos; one quiz result per round, ≤ 100 pts; admins manage everything; invalid photo metadata and storage paths rejected; uploads limited to photos ≤ 50 MB, videos ≤ 3 GB and audio ≤ 500 MB, and immutable; Storage trusts only membership claims; self-registration only with the right invitation code and never as admin; invitation code private | **27 / 27 pass** |
+| **Service integration** (20) | Real upload with progress → download → duplicate refused → delete removes file and record; Drive links; admin creates guest logins without losing their session; membership claims (outsiders refused, guests cannot change others, revoking withdraws); guest player profile & quiz; revoked guests lose access; migration skips existing data, is idempotent, overwrites only on request | **20 / 20 pass** |
+| **End-to-end browser** (35 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, guest video + audio uploads that play in the gallery, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; a Listen button per story (one pauses the other); four horizontal rails; Explore intact; Muhurtham clock: IST hands ticking & live countdown bands; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos (stag patronus + light circle) → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **35 / 35 pass** |
 | **Accessibility** (axe-core, WCAG 2 A/AA) | Login, portal (dark and light), Admin Suite | **0 violations** (13 found and fixed: dish cards, unlabelled admin fields, contrast) |
 | **Offline** | Network drops mid-visit | Offline banner, portal stays usable, recovers |
 | **Load** | 50 / 100 / 250 / 500 guests at once (sign-in, all content, 4 photos, a quiz) | **0 errors** at every level (5,500 backend requests at 500) |
@@ -140,7 +140,28 @@ Notes from testing:
 
 1. Put the Firebase Web App values, `VITE_FIRESTORE_DATABASE_ID=database` and `ADMIN_EMAILS=<your admin e-mail>` in `.env.local`.
 2. `npx firebase login`
-3. `npm run deploy` – generates the Security Rules (with your admin e-mail), builds, and deploys Hosting, Firestore rules and Storage rules.
+3. `npm run deploy` – generates the Security Rules (with your admin e-mail), builds, and deploys the Cloud Function,
+   Hosting, Firestore rules and Storage rules.
+
+The project needs the **Blaze (pay-as-you-go)** plan for the Cloud Function (Cloud Storage already requires it).
+Normal wedding traffic stays well inside the free monthly allowance. The first deploy enables the required Google
+Cloud APIs automatically; answer **Yes** if the CLI asks.
+
+### Photos, videos and audio
+
+Everyone on the guest list can add memories: photos (JPEG, PNG, WebP, GIF, HEIC, AVIF) up to **50 MB**, videos (MP4,
+MOV, WebM, 3GP, MKV) up to **3 GB** and audio (MP3, M4A, AAC, WAV, OGG, FLAC, Opus) up to **500 MB** each. Videos and
+audio play inside the gallery. Large uploads are resumable and show progress; keep the page open until they finish.
+To change the limits, edit `MEDIA_LIMITS` in `src/services/photoService.js` and the matching numbers in
+`firebase/storage.rules.template` and `firebase/firestore.rules.template`.
+
+### Photo-upload permissions (membership claims)
+
+Cloud Storage rules cannot read the portal's named Firestore database, so the `syncMemberClaims` Cloud Function
+(`functions/index.js`, region `asia-south1`) copies each person's guest-list membership onto their sign-in token as
+`{ member: true, role }`. Storage rules trust only those claims: accounts that are not on the guest list cannot upload
+or view gallery files, and admins added in the Admin Suite get admin rights. The site syncs the claims automatically
+after sign-in; removing a guest withdraws them and signs that guest out within an hour.
 
 Alternatively run the **Deploy to Firebase** GitHub Action (see `.github/workflows/deploy.yml` for the required secrets/variables).
 

@@ -11,6 +11,7 @@ import {
   memoryLocalCache
 } from "firebase/firestore";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
+import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
 
 const env = import.meta.env;
 
@@ -27,6 +28,9 @@ export const USE_EMULATORS = env.VITE_USE_FIREBASE_EMULATORS === "true";
 
 // Firestore database ID. Projects can use the "(default)" database or a named one.
 export const FIRESTORE_DATABASE_ID = env.VITE_FIRESTORE_DATABASE_ID || "(default)";
+
+// Region of the Cloud Function that mirrors membership into sign-in tokens.
+export const FUNCTIONS_REGION = env.VITE_FUNCTIONS_REGION || "asia-south1";
 
 // Guests sign in with a short username; it is mapped to a synthetic e-mail
 // address so it can be stored as a Firebase Authentication e-mail/password user.
@@ -67,15 +71,17 @@ export const getFirebase = () => {
   const auth = getAuth(app);
   const db = createFirestore(app);
   const storage = getStorage(app);
+  const functions = getFunctions(app, FUNCTIONS_REGION);
 
   if (USE_EMULATORS) {
     const host = env.VITE_FIREBASE_EMULATOR_HOST || "127.0.0.1";
     connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
     connectFirestoreEmulator(db, host, 8080);
     connectStorageEmulator(storage, host, 9199);
+    connectFunctionsEmulator(functions, host, 5001);
   }
 
-  services = { app, auth, db, storage };
+  services = { app, auth, db, storage, functions };
   return services;
 };
 

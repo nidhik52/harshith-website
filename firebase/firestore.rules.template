@@ -72,7 +72,9 @@ service cloud.firestore {
         && (!('source' in data) || data.source in ['storage', 'url', 'drive', 'drive-folder'])
         && (!('storagePath' in data) || data.storagePath == null
             || (data.storagePath is string && data.storagePath.matches('gallery/[A-Za-z0-9_-]+/[^/]+')))
-        && (!('size' in data) || (data.size is int && data.size <= 15 * 1024 * 1024));
+        && (!('mediaType' in data) || data.mediaType in ['image', 'video', 'audio'])
+        && (!('contentType' in data) || (data.contentType is string && data.contentType.matches('(image|video|audio)/[a-z0-9.+-]{1,40}')))
+        && (!('size' in data) || (data.size is int && data.size > 0 && data.size <= 3 * 1024 * 1024 * 1024));
     }
 
     // Uploaded files must live under gallery/{this photo's id}/.

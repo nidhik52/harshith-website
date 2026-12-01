@@ -213,7 +213,7 @@ const main = async () => {
     await step("unsupported file types are refused before upload", async () => {
       await admin.getByRole("button", { name: /add photos/i }).click();
       await admin.getByTestId("photo-file-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
-      await admin.getByText(/not a supported image/i).waitFor();
+      await admin.getByText(/not a supported file/i).waitFor();
       await admin.getByRole("button", { name: "Close" }).first().click();
     });
 
@@ -264,6 +264,41 @@ const main = async () => {
       guest.once("dialog", (d) => d.accept());
       await card.getByRole("button", { name: /remove/i }).click();
       await card.waitFor({ state: "detached", timeout: 20000 });
+    });
+
+    await step("guests can share a video and an audio clip, and both play in the gallery", async () => {
+      const stamp = Date.now();
+      await guest.locator("#gallery").scrollIntoViewIfNeeded();
+      await guest.getByRole("button", { name: /add photos/i }).click();
+      await guest.getByText(/videos up to 3 GB/i).waitFor();
+      await guest.getByTestId("photo-file-input").setInputFiles([
+        { name: `clip-${stamp}.webm`, mimeType: "video/webm", buffer: readFileSync("tests/e2e/fixtures/clip.webm") },
+        { name: `tone-${stamp}.mp3`, mimeType: "audio/mpeg", buffer: readFileSync("tests/e2e/fixtures/tone.mp3") }
+      ]);
+      await guest.getByRole("button", { name: /^upload$/i }).click();
+      await guest.waitForFunction(() => document.querySelectorAll("[aria-label='Uploaded']").length >= 2, null, { timeout: 30000 });
+      await guest.getByRole("button", { name: "Close" }).first().click();
+      // Video: a still frame with a play badge on the card, a player when opened.
+      const videoCard = guest.getByTestId("gallery-card").filter({ hasText: `clip-${stamp}` });
+      await videoCard.locator("[data-testid=gallery-video]").waitFor();
+      await videoCard.getByRole("button", { name: new RegExp(`^play clip-${stamp}`, "i") }).click();
+      const player = guest.locator("[role=dialog] [data-testid=gallery-video]");
+      await player.waitFor();
+      assert.equal(await player.evaluate((v) => v.controls), true);
+      await guest.waitForFunction(() => {
+        const v = document.querySelector("[role=dialog] [data-testid=gallery-video]");
+        return v && v.readyState >= 1 && v.duration > 0;
+      }, null, { timeout: 10000 });
+      await guest.screenshot({ path: join(SHOTS, "06b-video.png") });
+      await guest.getByRole("button", { name: "Close" }).first().click();
+      // Audio: a card with sound bars, and a player when opened.
+      const audioCard = guest.getByTestId("gallery-card").filter({ hasText: `tone-${stamp}` });
+      await audioCard.getByRole("button", { name: new RegExp(`^listen to tone-${stamp}`, "i") }).click();
+      await guest.waitForFunction(() => {
+        const a = document.querySelector("[role=dialog] [data-testid=gallery-audio]");
+        return a && a.readyState >= 1 && a.duration > 0;
+      }, null, { timeout: 10000 });
+      await guest.getByRole("button", { name: "Close" }).first().click();
     });
 
     await step("the Muhurtham clock ticks to the current IST time and counts down to 12:21 PM IST", async () => {

@@ -12,14 +12,17 @@ import {
   FolderOpen,
   RefreshCw,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Play,
+  Music
 } from "lucide-react";
 import { HorizontalScroller } from "./HorizontalScroller";
 import { castProtego, evanesco, portkeyTug, usePortkey } from "./magic/spells";
 import {
   PHOTO_CATEGORIES,
-  MAX_UPLOAD_BYTES,
-  ALLOWED_IMAGE_TYPES,
+  MEDIA_LIMITS,
+  ACCEPTED_FILE_INPUT,
+  mediaKindOf,
   validateImageFile,
   photoDisplayUrl,
   photoDownloadUrl,
@@ -36,8 +39,10 @@ const REPARO_TILES = Array.from({ length: 9 }, (_, i) => ({
   r: `${((i * 71) % 40) - 20}deg`
 }));
 
-// Image with graceful fallback: retries a fresh Storage URL once, then shows a placeholder.
-const GalleryImage = ({ photo, className, alt, eager = false }) => {
+// Gallery media with graceful fallback: retries a fresh Storage URL once, then
+// shows a placeholder. Photos render as images; videos as a still frame on the
+// card and a player when opened (`controls`); audio as a card with a player.
+const GalleryImage = ({ photo, className, alt, eager = false, controls = false }) => {
   const { firebase } = useWedding();
   const [src, setSrc] = useState(() => photoDisplayUrl(photo));
   const [failed, setFailed] = useState(false);
@@ -72,6 +77,8 @@ const GalleryImage = ({ photo, className, alt, eager = false }) => {
     );
   }
 
+  const kind = mediaKindOf(photo);
+
   if (failed || !src) {
     return (
       <div className={`${className} flex flex-col items-center justify-center gap-2 bg-slate-950 text-slate-400 text-center px-4`} role="img" aria-label={`${alt} (unavailable)`}>
@@ -79,8 +86,40 @@ const GalleryImage = ({ photo, className, alt, eager = false }) => {
         <span className="text-[11px]">
           {photo.source === "drive"
             ? "This Google Drive photo isn't shared publicly, or the link is invalid."
-            : "This photo is currently unavailable."}
+            : `This ${kind === "image" ? "photo" : kind === "video" ? "video" : "recording"} is currently unavailable.`}
         </span>
+      </div>
+    );
+  }
+
+  if (kind === "video") {
+    return controls ? (
+      <video src={src} controls playsInline preload="metadata" onError={onError} className={className} aria-label={alt} data-testid="gallery-video" />
+    ) : (
+      <>
+        {/* #t= shows a frame from half a second in as the card's still */}
+        <video src={`${src}#t=0.5`} muted playsInline preload="metadata" onError={onError} className={className} aria-hidden="true" tabIndex={-1} data-testid="gallery-video" />
+        <span className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
+          <span className="p-3.5 rounded-full bg-slate-950/70 border border-amber-400/60 text-amber-200 shadow-[0_0_24px_rgba(212,175,55,0.35)]">
+            <Play className="w-6 h-6 translate-x-0.5" fill="currentColor" />
+          </span>
+        </span>
+      </>
+    );
+  }
+
+  if (kind === "audio") {
+    return (
+      <div className={`${controls ? "w-full p-8" : className} flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#0F4C81]/50 via-slate-950 to-[#2E6F40]/50 text-amber-200`}>
+        <span className="p-4 rounded-full border border-amber-400/50 bg-slate-950/60">
+          <Music className="w-8 h-8" />
+        </span>
+        <span className="audio-bars" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, i) => (
+            <i key={i} style={{ animationDelay: `${(i * 97) % 600}ms` }} />
+          ))}
+        </span>
+        {controls && <audio src={src} controls preload="metadata" onError={onError} className="w-full max-w-md" aria-label={alt} data-testid="gallery-audio" />}
       </div>
     );
   }
@@ -174,13 +213,13 @@ const AddPhotosModal = ({ onClose, origin }) => {
         const cancelled = error?.code === "storage/canceled";
         updateItem(item.key, {
           status: error instanceof DuplicatePhotoError ? "duplicate" : cancelled ? "cancelled" : "failed",
-          error: cancelled ? "Upload cancelled." : error?.code === "storage/unauthorized" ? "Upload rejected: please sign in again and use a JPEG, PNG, WebP, GIF, HEIC or AVIF image under 15 MB." : error.message,
+          error: cancelled ? "Upload cancelled." : error?.code === "storage/unauthorized" ? "Upload rejected: please sign in again. Photos can be up to 50 MB, videos up to 3 GB and audio up to 500 MB." : error.message,
           task: null
         });
       }
     }
     setBusy(false);
-    if (ok) notify(`${ok} photo${ok > 1 ? "s" : ""} uploaded – visible to every guest.`, "success");
+    if (ok) notify(`${ok} file${ok > 1 ? "s" : ""} uploaded – visible to every guest.`, "success");
   };
 
   const submitLink = async (e) => {
@@ -213,7 +252,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
 
         <div className="grid grid-cols-2 gap-2 text-xs" role="tablist">
           {[
-            ["upload", "Upload photos", UploadCloud],
+            ["upload", "Upload files", UploadCloud],
             ["link", "Image / Drive link", Link2]
           ].map(([id, label, Icon]) => (
             <button
@@ -237,7 +276,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
             </select>
           </label>
           <label className="block">
-            <span className="block text-slate-300 font-semibold mb-1">Title {mode === "upload" && "(single photo)"}</span>
+            <span className="block text-slate-300 font-semibold mb-1">Title {mode === "upload" && "(single file)"}</span>
             <input type="text" maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Maravanthe Golden Sunset" className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none" />
           </label>
           <label className="block sm:col-span-2">
@@ -257,9 +296,9 @@ const AddPhotosModal = ({ onClose, origin }) => {
               }}
             >
               <UploadCloud className="w-7 h-7 text-amber-300" />
-              <span className="font-semibold">Choose photos or drop them here</span>
-              <span className="text-[10px] text-slate-500">JPEG, PNG, WebP, GIF, HEIC, AVIF • up to {MAX_UPLOAD_BYTES / 1048576} MB each</span>
-              <input type="file" multiple accept={ALLOWED_IMAGE_TYPES.join(",")} className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} data-testid="photo-file-input" />
+              <span className="font-semibold">Choose photos, videos or audio, or drop them here</span>
+              <span className="text-[10px] text-slate-500 text-center">Photos up to {MEDIA_LIMITS.image / 1048576} MB • videos up to {MEDIA_LIMITS.video / 1073741824} GB • audio up to {MEDIA_LIMITS.audio / 1048576} MB</span>
+              <input type="file" multiple accept={ACCEPTED_FILE_INPUT} className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} data-testid="photo-file-input" />
             </label>
 
             {queue.length > 0 && (
@@ -427,12 +466,12 @@ export const PhotoGallery = () => {
                     setActivePhoto(photo);
                   });
                 }}
-                aria-label={`Open ${photo.title}`}
+                aria-label={`${mediaKindOf(photo) === "video" ? "Play" : mediaKindOf(photo) === "audio" ? "Listen to" : "Open"} ${photo.title}`}
               >
                 <GalleryImage
                   photo={photo}
                   alt={photo.title}
-                  className="watercolor-memory w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className={`${mediaKindOf(photo) === "image" ? "watercolor-memory " : ""}w-full h-full object-cover group-hover:scale-105 transition-transform duration-500`}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity pointer-events-none" />
                 <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-[10px] font-bold text-amber-300 border border-amber-500/30">
@@ -480,7 +519,7 @@ export const PhotoGallery = () => {
               <X className="w-5 h-5" />
             </button>
             <div className="relative max-h-[70vh] overflow-hidden bg-black flex items-center justify-center min-h-[200px]">
-              <GalleryImage photo={activePhoto} alt={activePhoto.title} eager className="watercolor-memory max-h-[70vh] w-auto object-contain" />
+              <GalleryImage photo={activePhoto} alt={activePhoto.title} eager controls className={mediaKindOf(activePhoto) === "image" ? "watercolor-memory max-h-[70vh] w-auto object-contain" : "max-h-[70vh] w-full object-contain bg-black"} />
             </div>
             <div className="p-6 bg-slate-900 text-center space-y-2">
               <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">{activePhoto.category}</span>

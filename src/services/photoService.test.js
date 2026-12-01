@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   validateImageFile,
   parseDriveLink,
@@ -7,7 +7,10 @@ import {
   photoDownloadUrl,
   safeFileName,
   hashFile,
-  MAX_UPLOAD_BYTES
+  MAX_UPLOAD_BYTES,
+  MEDIA_LIMITS,
+  mediaInfo,
+  mediaKindOf
 } from "./photoService";
 
 const file = (name, type, size) => {
@@ -22,11 +25,41 @@ describe("validateImageFile", () => {
     expect(validateImageFile(file("a.heic", "image/heic", MAX_UPLOAD_BYTES))).toBeNull();
   });
   it("rejects other types, empty and oversized files", () => {
-    expect(validateImageFile(file("a.svg", "image/svg+xml", 10))).toMatch(/not a supported image/);
-    expect(validateImageFile(file("a.html", "text/html", 10))).toMatch(/not a supported image/);
+    expect(validateImageFile(file("a.svg", "image/svg+xml", 10))).toMatch(/not a supported file/);
+    expect(validateImageFile(file("a.html", "text/html", 10))).toMatch(/not a supported file/);
     expect(validateImageFile(file("a.png", "image/png", 0))).toMatch(/empty/);
-    expect(validateImageFile(file("a.png", "image/png", MAX_UPLOAD_BYTES + 1))).toMatch(/limit is 15 MB/);
-    expect(validateImageFile(null)).toMatch(/choose a photo/);
+    expect(validateImageFile(file("a.png", "image/png", MAX_UPLOAD_BYTES + 1))).toMatch(/limit for photos is 50 MB/);
+    expect(validateImageFile(null)).toMatch(/choose a photo, video or audio/);
+  });
+});
+
+describe("videos and audio", () => {
+  it("accepts videos up to 3 GB and audio up to 500 MB", () => {
+    expect(validateImageFile(file("clip.mp4", "video/mp4", MEDIA_LIMITS.video))).toBeNull();
+    expect(validateImageFile(file("clip.mov", "video/quicktime", 2 * 1024 ** 3))).toBeNull();
+    expect(validateImageFile(file("song.mp3", "audio/mpeg", MEDIA_LIMITS.audio))).toBeNull();
+    expect(validateImageFile(file("clip.mp4", "video/mp4", MEDIA_LIMITS.video + 1))).toMatch(/limit for videos is 3 GB/);
+    expect(validateImageFile(file("song.wav", "audio/wav", MEDIA_LIMITS.audio + 1))).toMatch(/limit for audio files is 500 MB/);
+    expect(MEDIA_LIMITS.video).toBe(3 * 1024 ** 3);
+  });
+  it("works out the type from the extension when the browser gives none", () => {
+    expect(mediaInfo(file("IMG_1234.MOV", "", 10))).toEqual({ kind: "video", type: "video/quicktime" });
+    expect(mediaInfo(file("voice.m4a", "", 10))).toEqual({ kind: "audio", type: "audio/x-m4a" });
+    expect(mediaInfo(file("photo.HEIC", "", 10))).toEqual({ kind: "image", type: "image/heic" });
+    expect(mediaInfo(file("movie.avi", "video/x-msvideo", 10))).toBeNull();
+  });
+  it("labels stored items by kind", () => {
+    expect(mediaKindOf({ mediaType: "video" })).toBe("video");
+    expect(mediaKindOf({ contentType: "audio/mpeg" })).toBe("audio");
+    expect(mediaKindOf({ url: "https://x/y.jpg" })).toBe("image");
+  });
+  it("fingerprints large files from samples instead of reading them whole", async () => {
+    const big = new File([new Uint8Array(70 * 1024 * 1024)], "big.mp4", { type: "video/mp4" });
+    const spy = vi.spyOn(big, "arrayBuffer");
+    const hash = await hashFile(big);
+    expect(hash).toMatch(/^s1-[0-9a-f]{64}$/);
+    expect(spy).not.toHaveBeenCalled();
+    expect(await hashFile(big)).toBe(hash);
   });
 });
 

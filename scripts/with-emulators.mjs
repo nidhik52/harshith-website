@@ -21,7 +21,7 @@ for (const key of Object.keys(env)) {
 
 const child = spawn(
   "npx",
-  ["firebase", "emulators:exec", "--only", "auth,firestore,storage", "--project", project, command],
+  ["firebase", "emulators:exec", "--only", "auth,firestore,storage,functions", "--project", project, command],
   { stdio: "inherit", env }
 );
 child.on("exit", (code) => process.exit(code ?? 1));

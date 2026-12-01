@@ -14,6 +14,7 @@ import {
   INITIAL_PHOTOS
 } from "../data/mockData";
 import { getFirebase, isFirebaseConfigured, toAuthEmail, usernameFromEmail } from "../services/firebase";
+import { ensureMemberClaims, syncMemberClaimsFor } from "../services/claims";
 import {
   COL,
   SITE_DOCS,
@@ -228,6 +229,8 @@ export const WeddingProvider = ({ children }) => {
         if (profile.side === "groom") setActiveTheme("coastal");
         if (profile.side === "bride") setActiveTheme("forest");
         setAuthStatus("ready");
+        // Warm up photo-upload permissions in the background (see services/claims.js).
+        ensureMemberClaims(fb, { expectedRole: profile.role }).catch((error) => console.warn("Membership claims not synced", error));
         if (profile.role !== "admin") {
           ensureGuestPlayer(fb.db, profile).catch((error) => console.warn("Player profile not created", error));
         }
@@ -420,12 +423,17 @@ export const WeddingProvider = ({ children }) => {
   };
 
   // ---------- Photos ----------
-  const uploadPhoto = (file, meta, callbacks) =>
-    uploadPhotoToStorage(
+  // Storage rules authorise by the membership claims on the sign-in token.
+  const readyForStorage = () => ensureMemberClaims(fb, { expectedRole: currentUser?.role }).catch(() => null);
+
+  const uploadPhoto = async (file, meta, callbacks) => {
+    await readyForStorage();
+    return uploadPhotoToStorage(
       fb,
       { ...meta, file, uploadedBy: currentUser?.uid, uploaderName: currentUser?.name || currentUser?.username || "" },
       callbacks
     );
+  };
 
   const addPhoto = (photo) =>
     guard(() => addLinkPhoto(db, photo, currentUser?.uid, currentUser?.name || currentUser?.username || ""), {
@@ -438,6 +446,7 @@ export const WeddingProvider = ({ children }) => {
     if (!photo) return Promise.resolve();
     return guard(
       async () => {
+        await readyForStorage();
         await deletePhotoRecord(fb, photo);
         return true;
       },
@@ -587,7 +596,11 @@ export const WeddingProvider = ({ children }) => {
 
   const updateUser = (id, fields) => {
     const existing = members.find((m) => m.id === id) || {};
-    return guard(() => updateMemberProfile(db, id, { role: existing.role, side: existing.side, ...fields }));
+    return guard(async () => {
+      await updateMemberProfile(db, id, { role: existing.role, side: existing.side, ...fields });
+      // Keep their upload permissions in step with a role change.
+      if (fields.role && fields.role !== existing.role) await syncMemberClaimsFor(fb, id).catch(() => {});
+    });
   };
 
   const deleteUser = (id) => {
@@ -595,7 +608,14 @@ export const WeddingProvider = ({ children }) => {
       notify("You can't remove your own administrator access.", "error");
       return Promise.resolve();
     }
-    return guard(() => revokeMember(db, id), { success: "Access revoked." });
+    return guard(
+      async () => {
+        await revokeMember(db, id);
+        // Also withdraw their photo upload permission and end their sessions.
+        await syncMemberClaimsFor(fb, id).catch(() => {});
+      },
+      { success: "Access revoked." }
+    );
   };
 
   const saveInviteSettings = (settings) =>
