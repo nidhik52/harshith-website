@@ -43,5 +43,5 @@ jobs:
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-      - name: Deploy hosting + rules
-        run: npx firebase deploy --only hosting,firestore,storage --project harshith-nidhi-wedding --non-interactive
+      - name: Deploy functions + hosting + rules
+        run: npx firebase deploy --only functions,hosting,firestore,storage --project harshith-nidhi-wedding --non-interactive

@@ -4,7 +4,7 @@ import { collection, doc, getDocs, query, where, limit, setDoc, deleteDoc, serve
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { COL, sanitize } from "./weddingData";
 
-export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // keep in sync with storage.rules
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // keep in sync with storage.rules
 export const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
   "image/png",

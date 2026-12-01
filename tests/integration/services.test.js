@@ -13,6 +13,7 @@ import {
   DuplicatePhotoError
 } from "../../src/services/photoService";
 import { createMemberAccount, ensureBootstrapAdminProfile, revokeMember } from "../../src/services/accounts";
+import { ensureMemberClaims, syncMemberClaimsFor } from "../../src/services/claims";
 import { ensureGuestPlayer, submitQuizResult, saveWeddingDetails, getMember } from "../../src/services/weddingData";
 import { migrateLegacyData, seedDefaults, planDocuments, defaultContent } from "../../src/services/migration";
 
@@ -208,5 +209,49 @@ describe("migration", () => {
     const runs = await getDocs(collection(fb.db, "migrations"));
     expect(runs.size).toBeGreaterThanOrEqual(3);
     await setDoc(doc(fb.db, "migrations", "probe"), { ok: true });
+  });
+});
+
+describe("membership claims for photo uploads (syncMemberClaims function)", () => {
+  // These run against the Functions emulator: Storage rules trust only the
+  // { member, role } claims that the function puts on the sign-in token.
+  const signInAs = async (username, password) => {
+    await signOut(fb.auth);
+    await signInWithEmailAndPassword(fb.auth, toAuthEmail(username), password);
+  };
+  let memberUid;
+
+  it("a guest on the guest list gets member claims and can upload", async () => {
+    await signInAdmin();
+    const member = await createMemberAccount(fb.db, { username: "claims_guest", password: "vivah222222", name: "Claims Guest" }, fb.auth.currentUser.uid);
+    memberUid = member.uid;
+    await signInAs("claims_guest", "vivah222222");
+    const claims = await ensureMemberClaims(fb, { expectedRole: "guest" });
+    expect(claims.member).toBe(true);
+    expect(claims.role).toBe("guest");
+    const photo = await uploadPhoto(fb, { file: pngFile(201, "claims.png"), category: "Pre Wedding", uploadedBy: memberUid, uploaderName: "Claims Guest" });
+    expect(photo.id).toBeTruthy();
+  });
+
+  it("a guest cannot change anyone else's claims", async () => {
+    await expect(syncMemberClaimsFor(fb, "someone-else")).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+
+  it("an account on the guest domain that is not on the guest list gets no claims and cannot upload", async () => {
+    await signOut(fb.auth);
+    const cred = await createUserWithEmailAndPassword(fb.auth, toAuthEmail("not_invited"), "outsider123");
+    const claims = await ensureMemberClaims(fb);
+    expect(claims.member).toBeUndefined();
+    await expect(
+      uploadPhoto(fb, { file: pngFile(202, "outsider.png"), category: "Pre Wedding", uploadedBy: cred.user.uid, uploaderName: "Outsider" })
+    ).rejects.toBeTruthy();
+  });
+
+  it("an admin removing a guest withdraws their claims", async () => {
+    await signInAdmin();
+    await ensureMemberClaims(fb, { expectedRole: "admin" });
+    await revokeMember(fb.db, memberUid);
+    const result = await syncMemberClaimsFor(fb, memberUid);
+    expect(result.data).toMatchObject({ member: false, changed: true });
   });
 });

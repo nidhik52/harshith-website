@@ -111,7 +111,7 @@ npm run live-check     # read-only smoke test of the LIVE site (run after every 
 | Suite | What it covers | Result |
 | --- | --- | --- |
 | **Unit & component** (34) | Photo validation & Drive links, safe file names, hashing, migration planning & import/export, usernames, countdown maths (IST), game validation, map-link clean-up, story Read more, horizontal rails, RSVP removal | **34 / 34 pass** |
-| **Security Rules** (24) | Anonymous & outsider access denied; guests read shared content only; guests upload/delete only their own photos; one quiz result per round, ≤ 100 pts; admins manage everything; invalid photo metadata and storage paths rejected; uploads limited to images ≤ 15 MB and immutable; self-registration only with the right invitation code and never as admin; invitation code private | **24 / 24 pass** |
+| **Security Rules** (24) | Anonymous & outsider access denied; guests read shared content only; guests upload/delete only their own photos; one quiz result per round, ≤ 100 pts; admins manage everything; invalid photo metadata and storage paths rejected; uploads limited to images ≤ 50 MB and immutable; Storage trusts only membership claims; self-registration only with the right invitation code and never as admin; invitation code private | **24 / 24 pass** |
 | **Service integration** (16) | Real upload with progress → download → duplicate refused → delete removes file and record; Drive links; admin creates guest logins without losing their session; guest player profile & quiz; revoked guests lose access; migration skips existing data, is idempotent, overwrites only on request | **16 / 16 pass** |
 | **End-to-end browser** (34 steps, desktop + phone) | Sign-in screen hides accounts; Protego on bad sign-in; **Create account** button; admin bootstrap & content publishing; User Master; self-registration via invite link (wrong code rolled back); admin & guest photo uploads, duplicates, file-type limits, downloads, credits, removal; data after refresh; story Read more + Alohomora; a Listen button per story (one pauses the other); four horizontal rails; Explore intact; Muhurtham clock: IST hands ticking & live countdown bands; ceremonies heading; Floo; clean map links; Golden Snitch; Aparecium, Leviosa, Portkey; Lumos (stag patronus + light circle) → cream light mode → Nox; Elder Wand cursor; guests cannot write via the API; live game edits reach guests; Accio; admin deletes, guest sees it vanish; phone layout without arrows; reduced-motion fallbacks; **accessibility audit**; **offline resilience**; no console errors | **34 / 34 pass** |
 | **Accessibility** (axe-core, WCAG 2 A/AA) | Login, portal (dark and light), Admin Suite | **0 violations** (13 found and fixed: dish cards, unlabelled admin fields, contrast) |
@@ -140,7 +140,20 @@ Notes from testing:
 
 1. Put the Firebase Web App values, `VITE_FIRESTORE_DATABASE_ID=database` and `ADMIN_EMAILS=<your admin e-mail>` in `.env.local`.
 2. `npx firebase login`
-3. `npm run deploy` – generates the Security Rules (with your admin e-mail), builds, and deploys Hosting, Firestore rules and Storage rules.
+3. `npm run deploy` – generates the Security Rules (with your admin e-mail), builds, and deploys the Cloud Function,
+   Hosting, Firestore rules and Storage rules.
+
+The project needs the **Blaze (pay-as-you-go)** plan for the Cloud Function (Cloud Storage already requires it).
+Normal wedding traffic stays well inside the free monthly allowance. The first deploy enables the required Google
+Cloud APIs automatically; answer **Yes** if the CLI asks.
+
+### Photo-upload permissions (membership claims)
+
+Cloud Storage rules cannot read the portal's named Firestore database, so the `syncMemberClaims` Cloud Function
+(`functions/index.js`, region `asia-south1`) copies each person's guest-list membership onto their sign-in token as
+`{ member: true, role }`. Storage rules trust only those claims: accounts that are not on the guest list cannot upload
+or view gallery files, and admins added in the Admin Suite get admin rights. The site syncs the claims automatically
+after sign-in; removing a guest withdraws them and signs that guest out within an hour.
 
 Alternatively run the **Deploy to Firebase** GitHub Action (see `.github/workflows/deploy.yml` for the required secrets/variables).
 

@@ -19,9 +19,9 @@ const bootstrapAdmin = () =>
   env.authenticatedContext("boot", { email: BOOTSTRAP_EMAIL, email_verified: true });
 const unverifiedBootstrap = () =>
   env.authenticatedContext("boot-unverified", { email: BOOTSTRAP_EMAIL, email_verified: false });
-const memberAdmin = () => env.authenticatedContext("admin2", { email: "admin2@example.com", email_verified: true });
-const guest = () => env.authenticatedContext("guest1", { email: "guest1@guests.example" });
-const otherGuest = () => env.authenticatedContext("guest2", { email: "guest2@guests.example" });
+const memberAdmin = () => env.authenticatedContext("admin2", { email: "admin2@example.com", email_verified: true, member: true, role: "admin" });
+const guest = () => env.authenticatedContext("guest1", { email: "guest1@guests.example", member: true, role: "guest" });
+const otherGuest = () => env.authenticatedContext("guest2", { email: "guest2@guests.example", member: true, role: "guest" });
 const stranger = () => env.authenticatedContext("stranger", { email: "stranger@example.com", email_verified: true });
 const anon = () => env.unauthenticatedContext();
 
@@ -124,9 +124,29 @@ describe("guests", () => {
     await assertFails(uploadBytes(ref(storage, "gallery/g1photo2/a.png"), PNG, { contentType: "image/png" }));
     await assertFails(uploadBytes(ref(storage, "gallery/g1photo3/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "guest2" } }));
     await assertFails(uploadBytes(ref(storage, "gallery/g1photo4/a.html"), PNG, { contentType: "text/html", customMetadata: { uploadedBy: "guest1" } }));
-    await assertFails(uploadBytes(ref(storage, "gallery/g1photo5/big.png"), new Uint8Array(15 * 1024 * 1024 + 1), mine));
+    await assertFails(uploadBytes(ref(storage, "gallery/g1photo5/big.png"), new Uint8Array(50 * 1024 * 1024 + 1), mine));
     // Strangers who are not on the guest list still cannot upload.
     await assertFails(uploadBytes(ref(stranger().storage(), "gallery/s/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "stranger" } }));
+  });
+
+  it("Storage trusts only the membership claims, not the e-mail domain", async () => {
+    // An account on the guest domain that is not on the guest list (no claims) is refused.
+    const outsider = env.authenticatedContext("outsider", { email: "outsider@guests.example" }).storage();
+    await assertFails(
+      uploadBytes(ref(outsider, "gallery/out1/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "outsider" } })
+    );
+    await assertFails(getBytes(ref(outsider, "gallery/ph-9/seed.png")));
+    // Forged-looking claims of the wrong type are refused too.
+    const forged = env.authenticatedContext("forged", { email: "f@guests.example", member: "true", role: "admin" }).storage();
+    await assertFails(uploadBytes(ref(forged, "gallery/f1/a.png"), PNG, { contentType: "image/png", customMetadata: { uploadedBy: "forged" } }));
+    // A guest-list member admin with their own e-mail can manage any photo.
+    const adminStorage = memberAdmin().storage();
+    await assertSucceeds(uploadBytes(ref(adminStorage, "gallery/adm1/a.png"), PNG, { contentType: "image/png" }));
+    await assertSucceeds(deleteObject(ref(adminStorage, "gallery/ph-9/seed.png")));
+    // 50 MB is the limit.
+    await assertSucceeds(
+      uploadBytes(ref(guest().storage(), "gallery/g50/max.png"), new Uint8Array(50 * 1024 * 1024), { contentType: "image/png", customMetadata: { uploadedBy: "guest1" } })
+    );
   });
 
   it("can delete only the gallery files they uploaded", async () => {
@@ -223,7 +243,7 @@ describe("administrators", () => {
     await assertSucceeds(uploadBytes(ref(storage, "gallery/ph-3/photo.png"), PNG, { contentType: "image/png" }));
     await assertFails(uploadBytes(ref(storage, "gallery/ph-3/photo.png"), PNG, { contentType: "image/png" })); // immutable
     await assertFails(uploadBytes(ref(storage, "gallery/ph-4/evil.html"), PNG, { contentType: "text/html" }));
-    await assertFails(uploadBytes(ref(storage, "gallery/ph-5/big.png"), new Uint8Array(15 * 1024 * 1024 + 1), { contentType: "image/png" }));
+    await assertFails(uploadBytes(ref(storage, "gallery/ph-5/big.png"), new Uint8Array(50 * 1024 * 1024 + 1), { contentType: "image/png" }));
     await assertFails(uploadBytes(ref(storage, "other/place.png"), PNG, { contentType: "image/png" }));
     await assertSucceeds(deleteObject(ref(storage, "gallery/ph-3/photo.png")));
   });

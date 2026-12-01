@@ -174,7 +174,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
         const cancelled = error?.code === "storage/canceled";
         updateItem(item.key, {
           status: error instanceof DuplicatePhotoError ? "duplicate" : cancelled ? "cancelled" : "failed",
-          error: cancelled ? "Upload cancelled." : error?.code === "storage/unauthorized" ? "Upload rejected: please sign in again and use a JPEG, PNG, WebP, GIF, HEIC or AVIF image under 15 MB." : error.message,
+          error: cancelled ? "Upload cancelled." : error?.code === "storage/unauthorized" ? "Upload rejected: please sign in again and use a JPEG, PNG, WebP, GIF, HEIC or AVIF image under 50 MB." : error.message,
           task: null
         });
       }

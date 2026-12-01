@@ -25,7 +25,7 @@ describe("validateImageFile", () => {
     expect(validateImageFile(file("a.svg", "image/svg+xml", 10))).toMatch(/not a supported image/);
     expect(validateImageFile(file("a.html", "text/html", 10))).toMatch(/not a supported image/);
     expect(validateImageFile(file("a.png", "image/png", 0))).toMatch(/empty/);
-    expect(validateImageFile(file("a.png", "image/png", MAX_UPLOAD_BYTES + 1))).toMatch(/limit is 15 MB/);
+    expect(validateImageFile(file("a.png", "image/png", MAX_UPLOAD_BYTES + 1))).toMatch(/limit is 50 MB/);
     expect(validateImageFile(null)).toMatch(/choose a photo/);
   });
 });

@@ -13,7 +13,9 @@ export default defineConfig({
       VITE_FIREBASE_PROJECT_ID: "demo-wedding-rules",
       VITE_FIREBASE_STORAGE_BUCKET: "demo-wedding-rules.appspot.com",
       VITE_FIREBASE_APP_ID: "1:000000000000:web:demo",
-      VITE_USE_FIREBASE_EMULATORS: "true"
+      VITE_USE_FIREBASE_EMULATORS: "true",
+      // Same database the rules and the function are generated for (see test:rules).
+      VITE_FIRESTORE_DATABASE_ID: "(default)"
     }
   }
 });
