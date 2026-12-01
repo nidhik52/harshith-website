@@ -159,10 +159,26 @@ Wait for **✔ Deploy complete!** – the new site version is released at the ve
 holds it back. On the first function deploy the CLI asks how many days to keep container images; answer `1`.
 Then reload the site with **Ctrl+Shift+R**; tabs opened before the deploy keep the old version until reloaded.
 
-Alternatively run the **Deploy to Firebase** GitHub Action (see `.github/workflows/deploy.yml` for the required
-secrets/variables). It now also deploys the Cloud Function, so its service account needs permission to deploy
-functions as well (for example *Cloud Functions Admin* and *Service Account User*; check Firebase's CI/CD
-documentation for the current list). Deploying from Cloud Shell as above needs none of this.
+### Automatic merge and deploy (GitHub Actions)
+
+* **Auto-merge** (`.github/workflows/auto-merge.yml`): a pull request from the `nidhik52/harshith-website` fork,
+  from a `claude/…` branch, opened by `nidhik52`, is merged automatically as soon as its **CI** checks pass – only
+  the exact commit that was tested. Any other pull request still needs a person to merge it.
+* **Deploy** (`.github/workflows/deploy.yml`): every change on `main` (and every auto-merge) runs the unit tests,
+  builds, and deploys the Cloud Function, Hosting and the rules. It signs in to Google **without a stored key**
+  (Workload Identity Federation, limited to this repository's `main` branch).
+
+One-time setup:
+
+1. In Google Cloud Shell: `bash scripts/setup-github-deploy.sh` (from the repository folder). It prints two values.
+2. In GitHub → `rpdeeksh/harshith-website` → Settings → Secrets and variables → Actions:
+   * **Variables:** `GCP_WIF_PROVIDER` and `GCP_DEPLOY_SA` (from step 1), plus `VITE_FIREBASE_API_KEY`,
+     `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`,
+     `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` and `VITE_FIRESTORE_DATABASE_ID` (copy from `.env.local`).
+   * **Secret:** `ADMIN_EMAILS` (copy from `.env.local`).
+3. Settings → Actions → General → *Workflow permissions*: **Read and write permissions**.
+
+Deploying by hand from Cloud Shell keeps working as before.
 
 The project needs the **Blaze (pay-as-you-go)** plan for the Cloud Function (Cloud Storage already requires it).
 Normal wedding traffic stays well inside the free monthly allowance; large videos are the main cost to watch
@@ -176,7 +192,9 @@ the Mehendi event, Haldi, Phool Muddi, Marriage, the Reception event and Lovely 
 (the Mehendi and Reception categories always use the event names from Admin Suite → Event Details, and follow a
 rename), with its
 newest photo as the cover (a video frame if it only has videos) and a count of photos, videos and recordings.
-Categories without memories yet show a placeholder cover. Clicking a box, or a category button, shows everything in
+Every category always shows the artwork it was set up with (the default gallery content; for the Mehendi and
+Reception categories, that ceremony's picture from the Ceremonies section), even if the stored copy was removed.
+These defaults are read-only; photos people add appear alongside them. Clicking a box, or a category button, shows everything in
 that category.
 
 Everyone on the guest list can add memories: photos (JPEG, PNG, WebP, GIF, HEIC, AVIF) up to **50 MB**, videos (MP4,

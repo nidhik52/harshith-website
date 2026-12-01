@@ -19,6 +19,7 @@ import {
   Music
 } from "lucide-react";
 import { HorizontalScroller } from "./HorizontalScroller";
+import { INITIAL_PHOTOS } from "../data/mockData";
 import { castProtego, evanesco, portkeyTug, usePortkey } from "./magic/spells";
 import {
   galleryCategories,
@@ -392,10 +393,10 @@ const countLabel = (items) => {
   return parts.join(" · ");
 };
 export const PhotoGallery = () => {
-  const { photos, events, deletePhoto, currentUser } = useWedding();
+  const { photos: storedPhotos, events, deletePhoto, currentUser } = useWedding();
   const isAdmin = currentUser?.role === "admin";
   // Everyone signed in may share photos; guests may remove only their own.
-  const canRemove = (photo) => isAdmin || (photo.uploadedBy && photo.uploadedBy === currentUser?.uid);
+  const canRemove = (photo) => !photo.fromCeremony && (isAdmin || (photo.uploadedBy && photo.uploadedBy === currentUser?.uid));
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [activePhoto, setActivePhoto] = useState(null);
   const [lightboxOrigin, setLightboxOrigin] = useState(null);
@@ -410,6 +411,34 @@ export const PhotoGallery = () => {
   // Ceremony categories (Mehendi, Reception) take their names from the events.
   const baseCategories = useMemo(() => galleryCategories(events), [events]);
   const keyOf = (photo) => categoryKeyOf(photo, baseCategories);
+  // Every category always shows the artwork it was set up with (the default
+  // gallery content), even if that stored copy is missing or was removed. For
+  // the Mehendi and Reception categories it is the event's own picture from the
+  // Ceremonies section. These defaults are read-only; anything people add is
+  // shown alongside them, and a stored copy of the same picture is not repeated.
+  const photos = useMemo(() => {
+    const defaults = INITIAL_PHOTOS.flatMap((d) => {
+      const key = categoryKeyOf(d, baseCategories);
+      const cat = baseCategories.find((c) => c.key === key);
+      const event = cat?.eventId ? events.find((e) => e.id === cat.eventId) : null;
+      const url = event?.coverImage || d.url;
+      const already = storedPhotos.some((p) => p.id === d.id || (categoryKeyOf(p, baseCategories) === key && p.url === url));
+      if (already || !url) return [];
+      return [
+        {
+          ...d,
+          id: `default-${d.id}`,
+          title: event?.name || d.title,
+          category: cat?.label || d.category,
+          categoryKey: key,
+          url,
+          source: "url",
+          fromCeremony: true
+        }
+      ];
+    });
+    return [...storedPhotos, ...defaults];
+  }, [storedPhotos, events, baseCategories]);
   const extraCategories = [...new Set(photos.map(keyOf))]
     .filter((k) => !baseCategories.some((c) => c.key === k))
     .map((k) => ({ key: k, label: k, aliases: [] }));
