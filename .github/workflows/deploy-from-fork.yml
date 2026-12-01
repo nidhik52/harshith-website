@@ -1,0 +1,103 @@
+# Automatic deploy that runs in the FORK (nidhik52/harshith-website), for when
+# the settings of the main repository can't be changed by its contributors.
+#
+# Every 15 minutes (and on demand: Actions → "Deploy from fork" → Run workflow)
+# it compares the commit the live site was built from (/version.json) with the
+# latest commit on rpdeeksh/harshith-website's main branch. If they differ, it
+# builds that commit and deploys it. Signs in to Google without a stored key.
+#
+# One-time setup in the fork (Settings → Secrets and variables → Actions):
+#   Variables: GCP_WIF_PROVIDER, GCP_DEPLOY_SA (printed by scripts/setup-github-deploy.sh),
+#              VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+#              VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID,
+#              VITE_FIRESTORE_DATABASE_ID   (same values as .env.local)
+#   Secret:    ADMIN_EMAILS                 (same as .env.local)
+# and enable workflows in the fork's Actions tab.
+name: Deploy from fork
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Deploy even if the live site is already up to date"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: rpdeeksh/harshith-website
+  SITE: https://harshith-nidhi-wedding.web.app
+
+jobs:
+  check:
+    if: github.repository == 'nidhik52/harshith-website' && vars.GCP_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.compare.outputs.commit }}
+      needed: ${{ steps.compare.outputs.needed }}
+    steps:
+      - id: compare
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          commit=$(git ls-remote "https://github.com/$UPSTREAM.git" refs/heads/main | cut -f1)
+          live=$(curl -fsS "$SITE/version.json?nocache=$(date +%s)" | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' || true)
+          echo "main of $UPSTREAM: $commit"
+          echo "live site built from: ${live:-unknown}"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          if [ "$commit" != "$live" ] || [ "$FORCE" = "true" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "The live site is up to date."
+          fi
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UPSTREAM }}
+          ref: ${{ needs.check.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Generate Security Rules and function settings
+        run: node scripts/build-rules.mjs --require-admin
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+          FIRESTORE_DATABASE_ID: ${{ vars.VITE_FIRESTORE_DATABASE_ID }}
+      - name: Build
+        run: npm run build
+        env:
+          DEPLOY_COMMIT: ${{ needs.check.outputs.commit }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIRESTORE_DATABASE_ID: ${{ vars.VITE_FIRESTORE_DATABASE_ID }}
+      - name: Sign in to Google Cloud (keyless)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - name: Deploy function, hosting and rules
+        run: npx firebase deploy --only functions,hosting,firestore,storage --project harshith-nidhi-wedding --non-interactive --force

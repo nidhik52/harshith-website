@@ -29,6 +29,10 @@ concurrency:
 
 jobs:
   deploy:
+    # Runs only in the main repository, and only once its owner has added the
+    # settings below (until then it is skipped instead of failing). The fork
+    # deploys through deploy-from-fork.yml instead.
+    if: github.repository == 'rpdeeksh/harshith-website' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     environment: production
     steps:
