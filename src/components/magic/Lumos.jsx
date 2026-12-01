@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
+import React, { useState } from "react";
+import { flushSync } from "react-dom";
 import { Sparkles, Moon } from "lucide-react";
 import { prefersReducedMotion } from "./spells";
 
@@ -46,124 +46,17 @@ const switchTheme = (on, origin, onDone) => {
   }
 };
 
-// A silver stag drawn as one glowing silhouette (body, head, antlers, legs).
-const Stag = () => (
-  <svg viewBox="0 -24 440 340" aria-hidden="true">
-    <defs>
-      <radialGradient id="patronus-fill" cx="0.55" cy="0.45" r="0.7">
-        <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
-        <stop offset="0.55" stopColor="#d6ebff" stopOpacity="0.75" />
-        <stop offset="1" stopColor="#8fc3ff" stopOpacity="0.35" />
-      </radialGradient>
-      <filter id="patronus-glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feGaussianBlur stdDeviation="5" result="blur" />
-        <feMerge>
-          <feMergeNode in="blur" />
-          <feMergeNode in="blur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
-    </defs>
-    <g filter="url(#patronus-glow)" fill="url(#patronus-fill)" stroke="#e8f4ff" strokeOpacity="0.9" strokeLinecap="round" strokeLinejoin="round">
-      {/* back legs */}
-      <g className="stag-back-legs" strokeWidth="6" fill="none" stroke="url(#patronus-fill)">
-        <path d="M148 176 C140 196 132 212 126 226 L112 254" />
-        <path d="M166 180 C172 200 172 216 168 230 L160 262" />
-      </g>
-      {/* front legs */}
-      <g className="stag-front-legs" strokeWidth="6" fill="none" stroke="url(#patronus-fill)">
-        <path d="M300 176 L310 214 L330 236 L340 254" />
-        <path d="M286 180 L284 222 L290 262" />
-      </g>
-      {/* body */}
-      <path strokeWidth="1.5" d="M128 146 C134 122 176 114 222 118 C256 121 280 114 300 120 C322 128 330 150 322 168 C314 184 296 188 276 184 C254 180 236 172 214 174 C190 176 168 186 150 182 C132 178 124 164 128 146 Z" />
-      {/* tail */}
-      <path strokeWidth="1.5" d="M124 140 C110 134 104 126 108 116 C116 122 122 128 128 134 Z" />
-      {/* neck & head */}
-      <path strokeWidth="1.5" d="M298 128 C306 102 318 82 330 68 L338 58 C348 52 360 56 372 63 C381 68 383 75 376 79 C366 83 355 83 348 87 C342 104 332 124 320 142 Z" />
-      {/* ear */}
-      <path strokeWidth="1.5" d="M338 60 L324 44 L346 53 Z" />
-      {/* antlers */}
-      <g fill="none" stroke="url(#patronus-fill)" strokeWidth="5">
-        <path d="M338 56 C330 32 318 14 298 0" />
-        <path d="M330 38 C340 28 345 16 343 4" />
-        <path d="M320 22 C326 12 328 2 324 -8" />
-        <path d="M309 9 C304 0 296 -6 288 -10" />
-        <path d="M346 56 C346 32 354 14 370 0" />
-        <path d="M349 36 C360 32 368 24 373 14" />
-        <path d="M358 18 C366 12 372 4 374 -6" />
-      </g>
-      {/* eye glint */}
-      <circle cx="356" cy="66" r="2.2" fill="#ffffff" stroke="none" />
-    </g>
-  </svg>
-);
-
-const motes = Array.from({ length: 18 }, (_, i) => ({
-  left: `${8 + ((i * 53) % 84)}%`,
-  top: `${30 + ((i * 37) % 45)}%`,
-  dx: `${((i * 29) % 60) - 30}px`,
-  dy: `${-40 - ((i * 17) % 80)}px`,
-  delay: `${900 + ((i * 70) % 900)}ms`
-}));
-
-// Expecto Patronum: the stag gallops across the whole screen, then
-// dissolves into motes of light. Calls onFade just before it vanishes.
-const PatronusOverlay = ({ onFade, onDone }) => {
-  // Keep the latest callbacks without restarting the timers on re-render.
-  const callbacks = useRef({ onFade, onDone });
-  useEffect(() => {
-    callbacks.current = { onFade, onDone };
-  });
-  useEffect(() => {
-    const fade = setTimeout(() => callbacks.current.onFade(), 1550);
-    const done = setTimeout(() => callbacks.current.onDone(), 2350);
-    return () => {
-      clearTimeout(fade);
-      clearTimeout(done);
-    };
-  }, []);
-
-  return createPortal(
-    <div className="patronus-layer" aria-hidden="true" data-testid="patronus">
-      <div className="patronus-radiance" />
-      <div className="patronus-stag">
-        <Stag />
-      </div>
-      {motes.map((m, i) => (
-        <span
-          key={i}
-          className="patronus-mote"
-          style={{ left: m.left, top: m.top, "--dx": m.dx, "--dy": m.dy, animationDelay: m.delay }}
-        />
-      ))}
-    </div>,
-    document.body
-  );
-};
-
 /**
- * Lumos / Nox toggle. Lumos summons the stag patronus; as it fades, light
- * spreads from the button and the site turns from dark to light mode.
- * Nox draws the light back into the button.
+ * Lumos / Nox toggle. Lumos: light spreads out of the button and the site
+ * turns from dark to light mode. Nox draws the light back into the button.
  */
 export const LumosButton = ({ className = "" }) => {
   const [on, setOn] = useState(isLumosOn);
-  const [casting, setCasting] = useState(null); // { origin } while the patronus runs
 
   const cast = (event) => {
-    if (casting) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    if (on) {
-      switchTheme(false, origin, setOn);
-      return;
-    }
-    if (prefersReducedMotion()) {
-      switchTheme(true, origin, setOn);
-      return;
-    }
-    setCasting({ origin });
+    switchTheme(!on, origin, setOn);
   };
 
   return (
@@ -183,12 +76,6 @@ export const LumosButton = ({ className = "" }) => {
         {on ? <Moon className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
         <span className="hidden sm:inline font-garamond italic text-sm">{on ? "Nox" : "Lumos"}</span>
       </button>
-      {casting && (
-        <PatronusOverlay
-          onFade={() => switchTheme(true, casting.origin, setOn)}
-          onDone={() => setCasting(null)}
-        />
-      )}
     </>
   );
 };
