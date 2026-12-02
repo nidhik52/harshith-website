@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { accio } from "./magic/spells";
+import { track } from "../services/telemetry";
 
 export const LiveStreamAndGames = () => {
   const { 
@@ -86,6 +87,7 @@ export const LiveStreamAndGames = () => {
 
     if (registeredUser) {
       submitQuizScore(selectedGame.id, scoreEarned);
+      track("quiz_submit", { score: scoreEarned });
       // Accio: the earned points fly into the player's team score.
       if (scoreEarned > 0) {
         const target = document.querySelector(`[data-team-score="${registeredUser.side === "bride" ? "bride" : "groom"}"]`);

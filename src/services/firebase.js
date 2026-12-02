@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
+import { initTelemetry } from "./telemetry";
 
 const env = import.meta.env;
 
@@ -21,7 +22,9 @@ export const FIREBASE_CONFIG = {
   projectId: env.VITE_FIREBASE_PROJECT_ID || "",
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || "",
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || "",
-  appId: env.VITE_FIREBASE_APP_ID || ""
+  appId: env.VITE_FIREBASE_APP_ID || "",
+  // Google Analytics (optional): enables Analytics + Performance Monitoring.
+  ...(env.VITE_FIREBASE_MEASUREMENT_ID ? { measurementId: env.VITE_FIREBASE_MEASUREMENT_ID } : {})
 };
 
 export const USE_EMULATORS = env.VITE_USE_FIREBASE_EMULATORS === "true";
@@ -82,6 +85,7 @@ export const getFirebase = () => {
   }
 
   services = { app, auth, db, storage, functions };
+  initTelemetry(app, { config: FIREBASE_CONFIG, useEmulators: USE_EMULATORS });
   return services;
 };
 

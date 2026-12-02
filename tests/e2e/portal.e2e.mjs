@@ -426,7 +426,12 @@ const main = async () => {
       assert.equal(photo.url?.stringValue, "/wedding-reception-watercolor.jpg");
       const mehendiPhoto = (await (await fetch(`${docs}/photos/ph-10`, { headers: owner })).json()).fields || {};
       assert.equal(mehendiPhoto.category?.stringValue, "Mehendi Ceremony");
-      const meta = (await (await fetch(`${docs}/site/meta`, { headers: owner })).json()).fields || {};
+      let meta = {};
+      for (let i = 0; i < 40; i++) {
+        meta = (await (await fetch(`${docs}/site/meta`, { headers: owner })).json()).fields || {};
+        if (meta.ceremonyPhotosAdded?.booleanValue) break;
+        await admin.waitForTimeout(250);
+      }
       assert.equal(meta.ceremonyPhotosAdded?.booleanValue, true);
       // Guests see it live.
       const card = guest.locator("#ceremonies").getByText("Day 6 - Morning");
@@ -452,7 +457,8 @@ const main = async () => {
     });
 
     await step("the Golden Snitch flies past, chased by the seeker", async () => {
-      await guest.waitForFunction(() => getComputedStyle(document.querySelector("[data-testid=snitch]")).opacity === "1", null, { timeout: 20000 });
+      // The Snitch flies every 25–45 s, so allow for the longest gap.
+      await guest.waitForFunction(() => getComputedStyle(document.querySelector("[data-testid=snitch]")).opacity === "1", null, { timeout: 55000 });
       assert.equal(await guest.locator(".snitch-layer").evaluate((el) => getComputedStyle(el).pointerEvents), "none");
       await guest.waitForTimeout(1500);
       await guest.screenshot({ path: join(SHOTS, "15-snitch.png") });

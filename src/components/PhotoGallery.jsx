@@ -19,6 +19,7 @@ import {
   Music
 } from "lucide-react";
 import { HorizontalScroller } from "./HorizontalScroller";
+import { track } from "../services/telemetry";
 import { INITIAL_PHOTOS } from "../data/mockData";
 import { castProtego, evanesco, portkeyTug, usePortkey } from "./magic/spells";
 import {
@@ -28,6 +29,7 @@ import {
   ACCEPTED_FILE_INPUT,
   mediaKindOf,
   validateImageFile,
+  mediaInfo,
   photoDisplayUrl,
   photoDownloadUrl,
   refreshStorageUrl,
@@ -97,7 +99,7 @@ const GalleryImage = ({ photo, className, alt, eager = false, controls = false, 
 
   if (kind === "video") {
     return controls ? (
-      <video src={src} controls playsInline preload="metadata" onError={onError} className={className} aria-label={alt} data-testid="gallery-video" />
+      <video src={src} controls playsInline preload="metadata" onError={onError} onPlay={() => track("media_play", { media_type: "video" })} className={className} aria-label={alt} data-testid="gallery-video" />
     ) : (
       <>
         {/* #t= shows a frame from half a second in as the card's still */}
@@ -122,7 +124,7 @@ const GalleryImage = ({ photo, className, alt, eager = false, controls = false, 
             <i key={i} style={{ animationDelay: `${(i * 97) % 600}ms` }} />
           ))}
         </span>
-        {controls && <audio src={src} controls preload="metadata" onError={onError} className="w-full max-w-md" aria-label={alt} data-testid="gallery-audio" />}
+        {controls && <audio src={src} controls preload="metadata" onError={onError} onPlay={() => track("media_play", { media_type: "audio" })} className="w-full max-w-md" aria-label={alt} data-testid="gallery-audio" />}
       </div>
     );
   }
@@ -217,6 +219,7 @@ const AddPhotosModal = ({ onClose, origin }) => {
           }
         );
         updateItem(item.key, { status: "done", progress: 1, task: null });
+        track("memory_upload", { media_type: mediaInfo(item.file)?.kind || "unknown", size_mb: Math.round(item.file.size / 1048576) });
         ok += 1;
       } catch (error) {
         const cancelled = error?.code === "storage/canceled";
@@ -450,6 +453,7 @@ export const PhotoGallery = () => {
   });
   const filteredPhotos = selectedCategory === "all" ? [] : photos.filter((p) => keyOf(p) === selectedCategory);
   const openCategory = (name) => {
+    track("gallery_category", { category: labelOf(name) });
     setSelectedCategory(name);
     requestAnimationFrame(() => document.getElementById("gallery")?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
@@ -504,7 +508,10 @@ export const PhotoGallery = () => {
             type="button"
             role="tab"
             aria-selected={selectedCategory === cat}
-            onClick={() => setSelectedCategory(cat)}
+            onClick={() => {
+              setSelectedCategory(cat);
+              track("gallery_category", { category: label });
+            }}
             className={`flex-shrink-0 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
               selectedCategory === cat
                 ? "bg-gradient-to-r from-[#0F4C81] to-[#2E6F40] text-white shadow-md border border-[#D4AF37]"

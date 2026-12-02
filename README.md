@@ -69,6 +69,21 @@ Each story has its own **Listen** button. Harshith’s story plays `public/our-l
 `public/nidhi-story.mp3`, read by an open-source neural voice (Kokoro, voice `af_heart`). To use a different
 recording, replace that file with another MP3 of the same name. Starting one story pauses the other.
 
+## Analytics and performance
+
+With `VITE_FIREBASE_MEASUREMENT_ID` (the `G-…` ID from Firebase → Project settings → your web app) set, the live site
+runs **Google Analytics** and **Firebase Performance Monitoring**. Both load in the background after the page is up,
+and are off in tests and against the emulators (`src/services/telemetry.js`).
+
+* **Performance** (Firebase console → Performance): page-load times, latency of Firestore, Storage and the Cloud
+  Function requests, by device, browser and country.
+* **Analytics** (Firebase console → Analytics → Dashboard / Events / Realtime): visitors, pages and devices, plus these
+  events: `memory_upload` (media type, size), `media_play` (video/audio), `story_listen`, `gallery_category`,
+  `quiz_submit`, `lumos`, `nox`.
+* **Cost** is not in Analytics: Google Cloud console → Billing → Reports, and Firebase console → Usage and billing.
+
+The login screen notes that the site uses Google Analytics.
+
 ## Guest accounts
 
 * **Self-registration:** Admin Suite → User Master → *Guest self-registration*. Open registration, set an invitation

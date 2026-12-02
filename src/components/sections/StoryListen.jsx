@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pause, Volume2 } from "lucide-react";
+import { track } from "../../services/telemetry";
 
 const PLAY_EVENT = "wedding-story-play";
 
@@ -31,6 +32,7 @@ export const StoryListen = ({ storyId, title, src, buttonClass = "" }) => {
     window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: storyId }));
     try {
       await audio.play();
+      track("story_listen", { story: storyId });
       setError("");
     } catch {
       setError("The story audio could not be played. Please try again.");

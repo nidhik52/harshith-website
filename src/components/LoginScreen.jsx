@@ -244,6 +244,9 @@ export const LoginScreen = () => {
             <p className="text-[11px] text-slate-400">
               New here? Use <span className="text-amber-300 font-semibold">Register</span> with the invitation code from your invitation message.
             </p>
+            <p className="mt-2 text-[10px] text-slate-500">
+              This site uses Google Analytics to count visits and measure how fast it loads.
+            </p>
           </div>
         </div>
 
