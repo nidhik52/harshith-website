@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Sparkles, Moon } from "lucide-react";
+import { track } from "../../services/telemetry";
 import { prefersReducedMotion } from "./spells";
 
 const STORAGE_KEY = "wedding_lumos";
@@ -234,6 +235,7 @@ export const LumosButton = ({ className = "" }) => {
 
   const cast = (event) => {
     if (casting) return;
+    track(on ? "nox" : "lumos");
     const rect = event.currentTarget.getBoundingClientRect();
     const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     if (on) {
