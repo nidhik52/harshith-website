@@ -16,6 +16,7 @@ import {
   Download
 } from "lucide-react";
 import { buildLoginsCsv } from "../../services/loginExport";
+import { LoginCardsModal } from "./LoginCardsModal";
 import confetti from "canvas-confetti";
 import { InviteSettingsPanel } from "./InviteSettingsPanel";
 
@@ -26,6 +27,7 @@ export const UserMasterManager = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState("");
+  const [showCards, setShowCards] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -164,6 +166,16 @@ export const UserMasterManager = () => {
             >
               <Download className="w-4 h-4 text-emerald-400" />
               <span>Export logins</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowCards(true)}
+              className="py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-amber-300 flex items-center gap-1.5 cursor-pointer"
+              title="Create images with everyone's login, plus a 3-step 'How to log in' card, to share in a WhatsApp group"
+            >
+              <MessageSquare className="w-4 h-4 text-amber-400" />
+              <span>WhatsApp login cards</span>
             </button>
 
             <button
@@ -446,6 +458,16 @@ export const UserMasterManager = () => {
         </div>
       )}
 
+      {showCards && (
+        <LoginCardsModal
+          users={users}
+          portalUrl={portalUrl}
+          couple={weddingDetails.couple}
+          dateLine={weddingDetails.displayDates || "13 · 12 · 2026"}
+          notify={notify}
+          onClose={() => setShowCards(false)}
+        />
+      )}
     </div>
   );
 };
