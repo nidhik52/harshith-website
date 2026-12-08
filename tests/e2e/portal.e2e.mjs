@@ -162,6 +162,13 @@ const main = async () => {
       await admin.getByRole("button", { name: /auto-generate from invitees/i }).click();
       await admin.getByText(/created \d+ guest logins? from the guest list/i).waitFor({ timeout: 60000 });
       for (const username of ["ditvi", "ditvi_2", "nitin_p"]) await admin.getByRole("cell", { name: username, exact: true }).waitFor();
+      // Export: a spreadsheet of guest logins (never admins) with passwords and a ready message.
+      const [download] = await Promise.all([admin.waitForEvent("download"), admin.getByRole("button", { name: /export logins/i }).click()]);
+      assert.match(download.suggestedFilename(), /^wedding-guest-logins-\d{4}-\d{2}-\d{2}\.csv$/);
+      const csv = readFileSync(await download.path(), "utf8");
+      assert.match(csv, /"Name","Username","Password","Side","Phone","Website","Message"/);
+      assert.match(csv, /"Ditvi 2","ditvi_2","vivah\d+"/);
+      assert.ok(!csv.includes(ADMIN.email), "admins are never exported");
       // Running it again creates nothing new.
       await admin.getByRole("button", { name: /auto-generate from invitees/i }).click();
       await admin.getByText(/every invitee already has a login/i).waitFor({ timeout: 30000 });
