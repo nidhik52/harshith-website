@@ -45,6 +45,8 @@ const friendlyAuthError = (error) => {
       return "That password is too weak (minimum 6 characters).";
     case "auth/operation-not-allowed":
       return "Email/password sign-in is disabled in the Firebase console.";
+    case "auth/too-many-requests":
+      return "Firebase's limit on creating new accounts was reached – wait about an hour, then run it again.";
     case "auth/network-request-failed":
       return "Network error – please check your connection and try again.";
     default:

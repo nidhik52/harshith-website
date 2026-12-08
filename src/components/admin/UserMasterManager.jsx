@@ -23,6 +23,7 @@ export const UserMasterManager = () => {
   const [formError, setFormError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [progress, setProgress] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -77,8 +78,9 @@ export const UserMasterManager = () => {
 
   const handleAutoGenerate = async () => {
     setIsGenerating(true);
-    const createdCount = await autoGenerateUsersFromInvitees();
+    const createdCount = await autoGenerateUsersFromInvitees((done, total) => setProgress(`${done}/${total}`));
     setIsGenerating(false);
+    setProgress("");
     if (createdCount > 0) {
       confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 }, disableForReducedMotion: true });
     }
@@ -131,7 +133,7 @@ export const UserMasterManager = () => {
               title="Automatically generate username & password for all invitees"
             >
               <RefreshCw className={`w-4 h-4 text-cyan-400 ${isGenerating ? "animate-spin" : ""}`} />
-              <span>Auto-Generate from Invitees</span>
+              <span>{isGenerating && progress ? `Creating logins… ${progress}` : "Auto-Generate from Invitees"}</span>
             </button>
 
             <button

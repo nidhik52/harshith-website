@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useWedding } from "../../context/WeddingContext";
+import { parseBulkGuests } from "../../services/guestImport";
 import { 
   Users, 
   CheckSquare, 
@@ -95,20 +96,8 @@ export const InviteeManager = ({ onOpenInviteCard }) => {
     e.preventDefault();
     if (!bulkText.trim()) return;
 
-    const lines = bulkText.split("\n").filter((l) => l.trim().length > 0);
-    const parsed = lines.map((line) => {
-      // Expecting: Name, Phone, Side, GuestsCount, City
-      const parts = line.split(",").map((p) => p.trim());
-      return {
-        name: parts[0] || "Guest",
-        phone: parts[1] || "919876543210",
-        side: parts[2] || "Both Sides",
-        guestsCount: Number(parts[3]) || 2,
-        city: parts[4] || "Karnataka",
-        isInvited: false
-      };
-    });
-
+    // Name, Phone, Side, GuestsCount, City, Category, Invited – repeated names become "Name 2", "Name 3"…
+    const parsed = parseBulkGuests(bulkText, invitees.map((i) => i.name));
     bulkAddInvitees(parsed);
     setBulkText("");
     setIsBulkModalOpen(false);
@@ -517,14 +506,16 @@ export const InviteeManager = ({ onOpenInviteCard }) => {
           <div className="w-full max-w-lg bg-slate-900 border border-blue-500/50 rounded-3xl p-6 shadow-2xl space-y-4">
             <h3 className="font-playfair text-xl font-bold text-white">Bulk Paste Contacts</h3>
             <p className="text-xs text-slate-400">
-              Format: <code>Name, Phone, Side, GuestsCount, City</code> (one per line)
+              Format (one guest per line): <code>Name, Phone, Side, GuestsCount, City, Category, Invited</code>.
+              Only the name is required; Invited is <code>yes</code> or <code>no</code>. Repeated names are made unique
+              automatically (a second "Ditvi" becomes "Ditvi 2").
             </p>
 
             <form onSubmit={handleBulkSubmit} className="space-y-3 text-xs">
               <textarea
-                rows="6"
+                rows="10"
                 required
-                placeholder="Ramesh Nayak, 919876543210, Groom Side, 4, Kundapura&#10;Sunita Prabhu, 919876543211, Bride Side, 2, Dandeli"
+                placeholder="Ramesh Nayak, 919876543210, Groom Side, 4, Kundapura, Family, yes&#10;Sunita Prabhu, 919876543211, Bride Side, 2, Dandeli, Friends, no"
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:border-amber-400 focus:outline-none"

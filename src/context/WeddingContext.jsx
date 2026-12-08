@@ -16,6 +16,7 @@ import {
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { getFirebase, isFirebaseConfigured, toAuthEmail, usernameFromEmail } from "../services/firebase";
 import { ensureMemberClaims, syncMemberClaimsFor } from "../services/claims";
+import { uniqueUsername, usernameFromName } from "../services/guestImport";
 import {
   COL,
   SITE_DOCS,
@@ -675,34 +676,60 @@ export const WeddingProvider = ({ children }) => {
 
   const createAccountRaw = (input) => createMemberAccount(db, input, currentUser?.uid);
 
-  const autoGenerateUsersFromInvitees = async () => {
+  /**
+   * Creates a login for every guest-list entry that has none yet. Usernames are
+   * made from names ("Nitin P" → nitin_p) and never clash with existing logins
+   * (asha, asha_2, …). Stops early – keeping what was created – if Firebase's
+   * limit on new accounts is reached; running it again continues where it left off.
+   */
+  const autoGenerateUsersFromInvitees = async (onProgress) => {
     let created = 0;
     const failures = [];
-    for (const inv of invitees) {
-      const exists = members.some(
-        (u) => (inv.phone && u.phone === inv.phone) || u.name === inv.name || u.inviteeId === inv.id
-      );
-      if (exists) continue;
-      const cleanName = String(inv.name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const taken = new Set(members.map((u) => String(u.username || "").toLowerCase()).filter(Boolean));
+    const pending = invitees.filter(
+      (inv) =>
+        !members.some(
+          (u) => u.inviteeId === inv.id || (inv.phone && u.phone === inv.phone) || (u.name && u.name === inv.name)
+        )
+    );
+    for (const [index, inv] of pending.entries()) {
+      onProgress?.(index + 1, pending.length);
       const sideText = String(inv.side || "").toLowerCase();
-      try {
-        await createMemberAccount(
-          db,
-          {
-            username: `guest_${cleanName.slice(0, 10) || "invitee"}_${String(inv.id).slice(-3).replace(/[^a-z0-9]/gi, "0")}`,
-            password: generatePassword(),
-            name: inv.name,
-            role: "guest",
-            side: sideText.includes("bride") ? "bride" : sideText.includes("groom") ? "groom" : "both",
-            phone: inv.phone,
-            assignedRoom: inv.accommodation || "To be allocated",
-            inviteeId: inv.id
-          },
-          currentUser?.uid
-        );
-        created += 1;
-      } catch (error) {
-        failures.push(`${inv.name}: ${error.message}`);
+      let username = uniqueUsername(usernameFromName(inv.name), taken);
+      let done = false;
+      for (let attempt = 0; attempt < 5 && !done; attempt += 1) {
+        try {
+          await createMemberAccount(
+            db,
+            {
+              username,
+              password: generatePassword(),
+              name: inv.name,
+              role: "guest",
+              side: sideText.includes("bride") ? "bride" : sideText.includes("groom") ? "groom" : "both",
+              phone: inv.phone,
+              assignedRoom: inv.accommodation || "To be allocated",
+              inviteeId: inv.id
+            },
+            currentUser?.uid
+          );
+          taken.add(username);
+          created += 1;
+          done = true;
+        } catch (error) {
+          if (/already taken/i.test(error.message)) {
+            // A login with that name exists outside the list (e.g. a removed guest): try the next one.
+            taken.add(username);
+            username = uniqueUsername(usernameFromName(inv.name), taken);
+            continue;
+          }
+          failures.push(`${inv.name}: ${error.message}`);
+          if (/limit on creating new accounts/i.test(error.message)) {
+            notify(`Created ${created} login(s). ${error.message}`, "error", 12000);
+            return created;
+          }
+          break;
+        }
       }
     }
     if (failures.length) notify(`${failures.length} login(s) could not be created. ${failures[0]}`, "error", 9000);
