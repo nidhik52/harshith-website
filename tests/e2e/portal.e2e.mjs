@@ -145,6 +145,28 @@ const main = async () => {
       await admin.getByRole("cell", { name: GUEST.username }).waitFor();
     });
 
+    await step("bulk guest import (7 columns, repeated names made unique) and bulk logins with unique usernames", async () => {
+      await admin.getByRole("button", { name: /guest list/i }).first().click();
+      await admin.getByRole("button", { name: /bulk paste contacts/i }).click();
+      await admin.locator("form textarea").fill(
+        ["Ditvi, 915079819331, Groom Side, 1, Nagoor, Family, yes", "Ditvi, 915111111111, Groom Side, 1, Nagoor, Family, yes", "Nitin P, 915222222222, Groom Side, 1, Nagoor, Family, yes"].join("\n")
+      );
+      await admin.getByRole("button", { name: /import contacts/i }).click();
+      await admin.getByText(/3 guests imported/i).waitFor({ timeout: 20000 });
+      const row = admin.locator("tr").filter({ hasText: "Ditvi 2" });
+      await row.waitFor();
+      assert.match(await row.textContent(), /Family/);
+      assert.match(await row.textContent(), /Nagoor/);
+      // Logins for everyone on the list: readable, unique usernames.
+      await admin.getByRole("button", { name: /user master/i }).click();
+      await admin.getByRole("button", { name: /auto-generate from invitees/i }).click();
+      await admin.getByText(/created \d+ guest logins? from the guest list/i).waitFor({ timeout: 60000 });
+      for (const username of ["ditvi", "ditvi_2", "nitin_p"]) await admin.getByRole("cell", { name: username, exact: true }).waitFor();
+      // Running it again creates nothing new.
+      await admin.getByRole("button", { name: /auto-generate from invitees/i }).click();
+      await admin.getByText(/every invitee already has a login/i).waitFor({ timeout: 30000 });
+    });
+
     await step("admin opens guest self-registration with an invitation code", async () => {
       await admin.locator("#invite-code").fill("E2EVIVAH");
       await admin.locator("#invite-enabled").check();
