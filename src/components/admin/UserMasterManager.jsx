@@ -12,8 +12,10 @@ import {
   
   
   RefreshCw,
-  Search
+  Search,
+  Download
 } from "lucide-react";
+import { buildLoginsCsv } from "../../services/loginExport";
 import confetti from "canvas-confetti";
 import { InviteSettingsPanel } from "./InviteSettingsPanel";
 
@@ -92,6 +94,24 @@ export const UserMasterManager = () => {
     );
   };
 
+  // Downloads every guest login (never admins) as a spreadsheet file.
+  const handleExportLogins = () => {
+    const { csv, count } = buildLoginsCsv(users, { portalUrl, couple: weddingDetails.couple });
+    if (!count) {
+      notify("There are no guest logins to export yet.", "info");
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wedding-guest-logins-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify(`Exported ${count} guest login${count > 1 ? "s" : ""}. The file contains passwords – share it privately.`, "success", 7000);
+  };
+
   const handleCopyCredentials = (u) => {
     const text = `Wedding Portal Login\nUsername: ${u.username}\nPassword: ${u.password}\nLink: ${portalUrl}`;
     navigator.clipboard?.writeText(text).catch(() => notify("Couldn't copy to the clipboard.", "error"));
@@ -134,6 +154,16 @@ export const UserMasterManager = () => {
             >
               <RefreshCw className={`w-4 h-4 text-cyan-400 ${isGenerating ? "animate-spin" : ""}`} />
               <span>{isGenerating && progress ? `Creating logins… ${progress}` : "Auto-Generate from Invitees"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportLogins}
+              className="py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-emerald-300 flex items-center gap-1.5 cursor-pointer"
+              title="Download all guest logins (name, username, password, ready-to-send message) as a spreadsheet"
+            >
+              <Download className="w-4 h-4 text-emerald-400" />
+              <span>Export logins</span>
             </button>
 
             <button
