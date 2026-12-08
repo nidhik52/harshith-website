@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { X, Share2, Download, Images, RefreshCw, AlertTriangle } from "lucide-react";
-import { renderLoginCards, loginSheets } from "../../services/loginCards";
+import { renderLoginCards, loginSheets, guestsWithOwnPassword } from "../../services/loginCards";
 import { makeZip } from "../../services/zip";
 
 /** Creates "How to log in" + login-sheet images for sharing in a WhatsApp group. */
@@ -9,6 +9,7 @@ export const LoginCardsModal = ({ users, portalUrl, couple, dateLine, onClose, n
   const [busy, setBusy] = useState(false);
   const sheets = loginSheets(users).length;
   const guestCount = loginSheets(users).flat().length;
+  const ownPassword = guestsWithOwnPassword(users);
 
   useEffect(() => () => cards.forEach((c) => URL.revokeObjectURL(c.url)), [cards]);
   useEffect(() => {
@@ -74,6 +75,13 @@ export const LoginCardsModal = ({ users, portalUrl, couple, dateLine, onClose, n
           Everyone in the group will see every login. That suits a family group; for anyone else, send their own login from
           the list below instead.
         </p>
+
+        {ownPassword.length > 0 && (
+          <p className="p-3 rounded-xl bg-slate-800/70 border border-slate-700 text-slate-300" data-testid="own-password-note">
+            Not on the images: {ownPassword.map((u) => `${u.name} (${u.username})`).join(", ")}. They signed up themselves with
+            the invitation link and chose their own password, which the website never sees, so they already know how to log in.
+          </p>
+        )}
 
         {cards.length === 0 ? (
           <button

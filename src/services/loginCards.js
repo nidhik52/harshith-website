@@ -12,11 +12,19 @@ const ITALIC = '"Cormorant Garamond", Georgia, serif';
 const SANS = 'Montserrat, "Helvetica Neue", Arial, sans-serif';
 const MONO = '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
 
-/** Guests with a username, sorted by name, split into sheets of ROWS_PER_SHEET. */
-export const loginSheets = (users) => {
-  const guests = users
-    .filter((u) => u.role !== "admin" && u.username)
+/** Guests whose password the site knows (admins never), sorted by name. */
+export const cardGuests = (users) =>
+  users
+    .filter((u) => u.role !== "admin" && u.username && u.password)
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+/** Guests who chose their own password (the site can't show it), so they are left off the images. */
+export const guestsWithOwnPassword = (users) =>
+  users.filter((u) => u.role !== "admin" && u.username && !u.password).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+/** Guests split into sheets of ROWS_PER_SHEET. */
+export const loginSheets = (users) => {
+  const guests = cardGuests(users);
   const sheets = [];
   for (let i = 0; i < guests.length; i += ROWS_PER_SHEET) sheets.push(guests.slice(i, i + ROWS_PER_SHEET));
   return sheets;
@@ -157,12 +165,44 @@ export const drawHowToCard = (ctx, { logo, couple, portalUrl, dateLine }) => {
   drawFooter(ctx, dateLine || host);
 };
 
+// Fonts for the three columns at a given size.
+const sheetFonts = (size) => [`600 ${size}px ${SANS}`, `700 ${size}px ${MONO}`, `700 ${size}px ${MONO}`];
+
+/**
+ * Column layout for one sheet: every name, username and password must be
+ * shown in full, so the text size is lowered until the widest entry of each
+ * column fits, and the columns are as wide as their widest entry.
+ */
+export const sheetLayout = (ctx, guests, { left, right, gap = 34, maxSize = 32, minSize = 14 } = {}) => {
+  const values = guests.map((g) => [String(g.name ?? ""), String(g.username ?? ""), String(g.password ?? "")]);
+  const headers = ["NAME", "USERNAME", "PASSWORD"];
+  const widthsAt = (size) =>
+    sheetFonts(size).map((font, c) => {
+      ctx.font = font;
+      return Math.max(...values.map((v) => ctx.measureText(v[c]).width), 0);
+    });
+  const available = right - left - 2 * gap;
+  let size = maxSize;
+  let widths = widthsAt(size);
+  while (size > minSize && widths.reduce((a, b) => a + b, 0) > available) {
+    size -= 1;
+    widths = widthsAt(size);
+  }
+  ctx.font = `700 25px ${SANS}`;
+  widths = widths.map((w, c) => Math.max(w, ctx.measureText(headers[c]).width));
+  // Share any spare room evenly between the gaps so the columns spread across the row.
+  const spare = Math.max(0, available - widths.reduce((a, b) => a + b, 0));
+  const g = gap + spare / 2;
+  const cols = [left, left + widths[0] + g, left + widths[0] + widths[1] + 2 * g];
+  return { size, cols, widths, fonts: sheetFonts(size) };
+};
+
 /** One sheet of logins. */
 export const drawLoginSheet = (ctx, { logo, couple, portalUrl, guests, page, pages }) => {
   let y = drawFrame(ctx, { logo, couple, subtitle: `Wedding website logins · ${page} of ${pages}` });
   const x0 = 70;
   const x1 = CARD_W - 70;
-  const cols = [x0 + 26, x0 + 440, x0 + 700];
+  const { cols, widths, fonts } = sheetLayout(ctx, guests, { left: x0 + 26, right: x1 - 22 });
   ctx.textAlign = "left";
   ctx.font = `700 25px ${SANS}`;
   ctx.fillStyle = "#d4af37";
@@ -177,14 +217,16 @@ export const drawLoginSheet = (ctx, { logo, couple, portalUrl, guests, page, pag
       ctx.fill();
     }
     const mid = top + rowH / 2 + 7;
+    // fit() only trims text if it is still wider than its column at the smallest size.
+    ctx.font = fonts[0];
     ctx.fillStyle = "#ffffff";
-    ctx.font = `600 32px ${SANS}`;
-    ctx.fillText(fit(ctx, g.name, cols[1] - cols[0] - 24), cols[0], mid);
-    ctx.font = `700 31px ${MONO}`;
+    ctx.fillText(fit(ctx, g.name, widths[0] + 1), cols[0], mid);
+    ctx.font = fonts[1];
     ctx.fillStyle = "#f2d27a";
-    ctx.fillText(fit(ctx, g.username, cols[2] - cols[1] - 20), cols[1], mid);
+    ctx.fillText(fit(ctx, g.username, widths[1] + 1), cols[1], mid);
+    ctx.font = fonts[2];
     ctx.fillStyle = "#a7f3d0";
-    ctx.fillText(fit(ctx, g.password || "(your own)", x1 - cols[2] - 16), cols[2], mid);
+    ctx.fillText(fit(ctx, g.password, widths[2] + 1), cols[2], mid);
   });
   drawFooter(ctx, `Log in at ${siteHost(portalUrl)}`);
 };
