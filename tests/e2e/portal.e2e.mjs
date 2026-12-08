@@ -169,6 +169,20 @@ const main = async () => {
       assert.match(csv, /"Name","Username","Password","Side","Phone","Website","Message"/);
       assert.match(csv, /"Ditvi 2","ditvi_2","vivah\d+"/);
       assert.ok(!csv.includes(ADMIN.email), "admins are never exported");
+      // WhatsApp login cards: a how-to image plus sheets of logins, downloadable as a ZIP.
+      await admin.getByRole("button", { name: /whatsapp login cards/i }).click();
+      const cardsDialog = admin.getByRole("dialog", { name: /whatsapp login cards/i });
+      await cardsDialog.getByRole("button", { name: /create images/i }).click();
+      const previews = cardsDialog.getByTestId("login-card-previews").locator("img");
+      await previews.first().waitFor({ timeout: 30000 });
+      const imageCount = await previews.count();
+      assert.ok(imageCount >= 2, `expected the how-to card and at least one login sheet, got ${imageCount}`);
+      const [zipDownload] = await Promise.all([admin.waitForEvent("download"), cardsDialog.getByRole("button", { name: /download all \(zip\)/i }).click()]);
+      assert.match(zipDownload.suggestedFilename(), /^wedding-login-cards-\d{4}-\d{2}-\d{2}\.zip$/);
+      const zipBytes = readFileSync(await zipDownload.path());
+      assert.equal(zipBytes.readUInt32LE(0), 0x04034b50, "a real ZIP file");
+      assert.ok(zipBytes.includes(Buffer.from("01-how-to-log-in.png")), "the how-to card comes first");
+      await cardsDialog.getByRole("button", { name: "Close" }).click();
       // Running it again creates nothing new.
       await admin.getByRole("button", { name: /auto-generate from invitees/i }).click();
       await admin.getByText(/every invitee already has a login/i).waitFor({ timeout: 30000 });
