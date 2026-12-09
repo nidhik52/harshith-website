@@ -887,6 +887,12 @@ const main = async () => {
       await mobile.locator("#feast h2").evaluate((el) => el.scrollIntoView({ block: "start" }));
       await mobile.waitForTimeout(500);
       await mobile.screenshot({ path: join(SHOTS, "04b-pangath-mobile.png") });
+      // Points live on the home card (not the top bar, where they covered the couple's name).
+      assert.equal(await mobile.locator("header").getByTestId("my-points").count(), 0);
+      await mobile.getByTestId("my-points").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await mobile.waitForTimeout(400);
+      assert.match(await mobile.getByTestId("my-points").textContent(), /your points: \d+/i);
+      await mobile.screenshot({ path: join(SHOTS, "04d-points-mobile.png") });
     });
 
     await step("accessibility audit (axe-core, WCAG 2 A/AA): no critical issues", async () => {

@@ -13,10 +13,8 @@ import {
   LogOut, 
   ShieldCheck, 
   Eye,
-  BookOpen,
-  Star
+  BookOpen
 } from "lucide-react";
-import { openMeet } from "../services/meet";
 
 export const Navbar = ({ onOpenInviteCard }) => {
   const { currentUser, logout, viewMode, setViewMode, weddingDetails, registeredUser } = useWedding();
@@ -149,20 +147,6 @@ export const Navbar = ({ onOpenInviteCard }) => {
               >
                 {viewMode === "admin" ? <Eye className="w-3.5 h-3.5 text-amber-300" /> : <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />}
                 <span className="hidden sm:inline">{viewMode === "admin" ? "View Portal" : "Admin Suite"}</span>
-              </button>
-            )}
-            {registeredUser && viewMode !== "admin" && (
-              <button
-                type="button"
-                onClick={() => openMeet("qr")}
-                aria-label={`Your points: ${registeredUser.score || 0}. Open Meet and Greet`}
-                title="Your points · Meet & Greet QR"
-                data-testid="my-points"
-                className="py-2 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 text-slate-950 text-xs font-bold flex items-center gap-1 shadow-sm whitespace-nowrap"
-              >
-                <Star className="w-3.5 h-3.5 fill-current" />
-                <span className="font-mono">{registeredUser.score || 0}</span>
-                <span className="hidden sm:inline">pts</span>
               </button>
             )}
             <LumosButton />

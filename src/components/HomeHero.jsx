@@ -1,20 +1,8 @@
 import React from "react";
 import { useWedding } from "../context/WeddingContext";
 import { MuhurthamClock } from "./MuhurthamClock";
-import { 
-  Calendar, 
-  MapPin, 
-  Sparkles, 
-  Heart, 
-  Waves, 
-  Trees, 
-  Download, 
-  Play, 
-  ArrowRight,
-  Compass,
-  Radio,
-  Music
-} from "lucide-react";
+import { Calendar, MapPin, Sparkles, Heart, Waves, Trees, Download, Play, ArrowRight, Compass, Radio, Music, Star, QrCode } from "lucide-react";
+import { openMeet } from "../services/meet";
 
 export const HomeHero = ({ 
   onOpenInviteCard, 
@@ -23,7 +11,7 @@ export const HomeHero = ({
   onExploreCoastal,
   onExploreForest
 }) => {
-  const { weddingDetails, activeTheme, switchTheme, currentUser, isMusicPlaying, setIsMusicPlaying } = useWedding();
+  const { weddingDetails, activeTheme, switchTheme, currentUser, isMusicPlaying, setIsMusicPlaying, registeredUser } = useWedding();
 
   const handleExploreCoastal = () => {
     switchTheme("coastal");
@@ -148,13 +136,30 @@ export const HomeHero = ({
 
               {/* Quick Action Buttons */}
               <div className="flex flex-wrap items-center justify-center gap-3">
-                <button
-                  onClick={onOpenInviteCard}
-                  className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs tracking-wide shadow-md flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Digital PNG Invite</span>
-                </button>
+                {registeredUser ? (
+                  /* Guests: their running points (opens Meet & Greet QR) */
+                  <button
+                    type="button"
+                    onClick={() => openMeet("qr")}
+                    aria-label={`Your points: ${registeredUser.score || 0}. Open Meet and Greet`}
+                    data-testid="my-points"
+                    className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs tracking-wide shadow-md flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
+                  >
+                    <Star className="w-4 h-4 fill-current" />
+                    <span>
+                      Your points: <span className="font-mono text-sm">{registeredUser.score || 0}</span>
+                    </span>
+                    <QrCode className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={onOpenInviteCard}
+                    className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 hover:opacity-95 text-slate-950 font-bold text-xs tracking-wide shadow-md flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download Digital PNG Invite</span>
+                  </button>
+                )}
 
                 <button
                   onClick={onOpenStream}
