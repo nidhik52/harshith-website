@@ -34,7 +34,7 @@ export const COL = {
   migrations: "migrations"
 };
 
-export const SITE_DOCS = { details: "details", teamBonuses: "teamBonuses", meta: "meta" };
+export const SITE_DOCS = { details: "details", teamBonuses: "teamBonuses", meta: "meta", games: "games" };
 
 // Firestore rejects `undefined` and functions; strip them and Date -> ISO.
 export const sanitize = (value) => {
@@ -160,16 +160,28 @@ export const ensureGuestPlayer = async (db, member) => {
   return { id: member.uid, ...player };
 };
 
-export const awardPlayerPoints = (db, playerId, points) =>
-  updateDoc(doc(db, COL.players, playerId), { score: increment(Number(points) || 0), updatedAt: serverTimestamp() });
-
-// Guests may record one quiz result per round for themselves (enforced by rules).
-export const submitQuizResult = (db, uid, roundId, points) =>
-  updateDoc(doc(db, COL.players, uid), {
-    score: increment(Math.max(0, Math.min(100, Number(points) || 0))),
-    completedRounds: arrayUnion(roundId),
+// Points for an on-site game, given by a game master or admin. Each player can
+// be scored once per game (enforced by rules for game masters).
+export const awardPlayerPoints = (db, playerId, points, roundId) =>
+  updateDoc(doc(db, COL.players, playerId), {
+    score: increment(Math.max(1, Math.round(Number(points) || 0))),
+    ...(roundId ? { awardedRounds: arrayUnion(roundId), lastAward: roundId } : {}),
     updatedAt: serverTimestamp()
   });
+
+// Guests record one quiz result per round for themselves (enforced by rules:
+// at most the round's questions × its points per correct answer).
+export const submitQuizResult = (db, uid, roundId, points) =>
+  updateDoc(doc(db, COL.players, uid), {
+    score: increment(Math.max(0, Math.round(Number(points) || 0))),
+    completedRounds: arrayUnion(roundId),
+    lastRound: roundId,
+    updatedAt: serverTimestamp()
+  });
+
+/** Game settings shared by everyone (admins edit): points per new person met. */
+export const saveGameSettings = (db, settings) =>
+  setDoc(doc(db, COL.site, SITE_DOCS.games), { ...sanitize(settings), updatedAt: serverTimestamp() }, { merge: true });
 
 // ---------- Members ----------
 export const getMember = async (db, uid) => {

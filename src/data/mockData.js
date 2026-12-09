@@ -810,3 +810,68 @@ export const INITIAL_RSVPS = [
     submittedAt: "2026-09-15T10:00:00"
   }
 ];
+
+// Ten trivia questions about weddings and the couple's two home regions.
+// Added once to the live site by an admin session (see WeddingContext).
+export const WEDDING_TRIVIA_ROUND = {
+  id: "gm-wedding-trivia",
+  title: "Shubha Vivaha Trivia: 10 Questions",
+  category: "Trivia",
+  desc: "Ten questions on wedding traditions, the Karavali coast and the Dandeli forests. You get one try, so think before you tap!",
+  pointsPerWin: 100,
+  pointsPerCorrect: 10,
+  status: "Active",
+  winnerSide: null,
+  questions: [
+    {
+      q: "In the Saptapadi, how many steps do the bride and groom take together around the sacred fire?",
+      options: ["Three", "Five", "Seven", "Nine"],
+      correct: 2
+    },
+    {
+      q: "Which god is the witness (sakshi) to a Hindu wedding, in the form of the sacred fire?",
+      options: ["Agni", "Vayu", "Varuna", "Indra"],
+      correct: 0
+    },
+    {
+      q: "What are akshate, the grains showered on the couple as a blessing at Karnataka weddings?",
+      options: ["Puffed rice with jaggery", "Rice grains coloured with turmeric", "Sesame seeds", "Green gram"],
+      correct: 1
+    },
+    {
+      q: "In the Kashi Yatra ritual, the groom pretends to leave for Kashi to become an ascetic. Who stops him and asks him to marry instead?",
+      options: ["His own mother", "The temple priest", "The bride's father", "His best friend"],
+      correct: 2
+    },
+    {
+      q: "After the wedding, the couple is shown the star Arundhati. What does she stand for?",
+      options: ["Wealth and gold", "A devoted, lifelong marriage", "Many children", "Safe journeys"],
+      correct: 1
+    },
+    {
+      q: "The ring finger was once believed to have a vein running straight to the heart. What was it called?",
+      options: ["Vena amoris", "Cor aureum", "Linea vitae", "Arteria regalis"],
+      correct: 0
+    },
+    {
+      q: "Whose 1840 wedding made the white wedding gown fashionable around the world?",
+      options: ["Marie Antoinette", "Queen Victoria", "Princess Grace", "Empress Josephine"],
+      correct: 1
+    },
+    {
+      q: "Dandeli, home of Team Forest, is famous for white-water rafting on which river?",
+      options: ["Sharavathi", "Netravati", "Kali", "Tungabhadra"],
+      correct: 2
+    },
+    {
+      q: "At Maravanthe beach the highway runs between the Arabian Sea on one side and which river on the other?",
+      options: ["Souparnika", "Kaveri", "Krishna", "Godavari"],
+      correct: 0
+    },
+    {
+      q: "Konkani is one of India's 22 scheduled languages. In which year was it added to the Constitution's Eighth Schedule?",
+      options: ["1956", "1975", "1992", "2004"],
+      correct: 2
+    }
+  ]
+};

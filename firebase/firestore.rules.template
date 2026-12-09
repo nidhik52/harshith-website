@@ -35,6 +35,11 @@ service cloud.firestore {
       return isBootstrapAdmin() || (isMember() && get(memberPath()).data.role == 'admin');
     }
 
+    // Game masters run the on-site games: they may award points, nothing else.
+    function isGameMaster() {
+      return isMember() && get(memberPath()).data.role == 'gamemaster';
+    }
+
     // Invited guests and administrators may view the portal.
     function canView() {
       return isBootstrapAdmin() || isMember();
@@ -49,9 +54,21 @@ service cloud.firestore {
     }
 
     // ---------- Shared site content ----------
+    // A game master may add (never remove) team points.
+    function validTeamBonus() {
+      let before = resource == null ? {} : resource.data;
+      let after = request.resource.data;
+      return after.keys().hasOnly(['bride', 'groom', 'updatedAt'])
+        && after.get('bride', 0) is number && after.get('groom', 0) is number
+        && after.get('bride', 0) >= before.get('bride', 0)
+        && after.get('groom', 0) >= before.get('groom', 0)
+        && after.get('bride', 0) + after.get('groom', 0) <= before.get('bride', 0) + before.get('groom', 0) + 1000;
+    }
+
     match /site/{docId} {
       allow read: if canView();
-      allow write: if isAdmin() && docId in ['details', 'teamBonuses', 'meta'];
+      allow write: if (isAdmin() && docId in ['details', 'teamBonuses', 'meta', 'games'])
+        || (isGameMaster() && docId == 'teamBonuses' && validTeamBonus());
     }
 
     match /events/{eventId} {
@@ -109,25 +126,51 @@ service cloud.firestore {
         && str(data.name, 120);
     }
 
-    // A guest can record one quiz result per round, worth at most 100 points.
+    // A guest records one quiz result per round (they play each game once),
+    // worth at most the round's questions × its points per correct answer.
     function validQuizUpdate(playerId) {
       let before = resource.data;
       let after = request.resource.data;
+      let roundPath = /databases/$(database)/documents/gameRounds/$(after.get('lastRound', '-'));
       return playerId == request.auth.uid
-        && after.diff(before).affectedKeys().hasOnly(['score', 'completedRounds', 'updatedAt'])
-        && after.score is int
-        && after.score >= before.score
-        && after.score <= before.score + 100
+        && after.diff(before).affectedKeys().hasOnly(['score', 'completedRounds', 'lastRound', 'updatedAt'])
+        && after.lastRound is string
+        && exists(roundPath)
+        && !(after.lastRound in before.completedRounds)
         && after.completedRounds is list
         && after.completedRounds.size() == before.completedRounds.size() + 1
         && after.completedRounds.hasAll(before.completedRounds)
-        && after.completedRounds.size() <= 50;
+        && after.lastRound in after.completedRounds
+        && after.completedRounds.size() <= 50
+        && after.score is int
+        && after.score >= before.score
+        && after.score <= before.score
+          + get(roundPath).data.get('questions', []).size() * get(roundPath).data.get('pointsPerCorrect', 10);
+    }
+
+    // A game master awards points for an on-site game, once per player per game.
+    function validGameMasterAward() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let awarded = before.get('awardedRounds', []);
+      return after.diff(before).affectedKeys().hasOnly(['score', 'awardedRounds', 'lastAward', 'updatedAt'])
+        && after.lastAward is string
+        && exists(/databases/$(database)/documents/gameRounds/$(after.lastAward))
+        && !(after.lastAward in awarded)
+        && after.awardedRounds is list
+        && after.awardedRounds.size() == awarded.size() + 1
+        && after.awardedRounds.hasAll(awarded)
+        && after.lastAward in after.awardedRounds
+        && after.awardedRounds.size() <= 100
+        && after.score is int
+        && after.score > before.score
+        && after.score <= before.score + 1000;
     }
 
     match /players/{playerId} {
       allow read: if canView();
       allow create: if isAdmin() || (isMember() && validNewGuestPlayer(playerId));
-      allow update: if isAdmin() || (isMember() && validQuizUpdate(playerId));
+      allow update: if isAdmin() || (isGameMaster() && validGameMasterAward()) || (isMember() && validQuizUpdate(playerId));
       allow delete: if isAdmin();
     }
 
@@ -156,10 +199,10 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow create: if validSelfRegistration(uid)
         || (isAdmin()
-            && request.resource.data.role in ['admin', 'guest']
+            && request.resource.data.role in ['admin', 'guest', 'gamemaster']
             && str(request.resource.data.name, 120));
       allow update: if isAdmin()
-        && request.resource.data.role in ['admin', 'guest']
+        && request.resource.data.role in ['admin', 'guest', 'gamemaster']
         && str(request.resource.data.name, 120);
       allow delete: if isAdmin() && uid != request.auth.uid;
     }
@@ -191,6 +234,9 @@ service cloud.firestore {
     match /migrations/{id} {
       allow read, write: if isAdmin();
     }
+
+    // Meet & Greet QR codes and who-met-whom: written only by the Cloud
+    // Functions (myMeetCode, claimMeet); never read or written from browsers.
 
     // Everything else is denied.
     match /{document=**} {

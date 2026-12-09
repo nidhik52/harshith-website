@@ -17,6 +17,7 @@ import {
 import confetti from "canvas-confetti";
 import { accio } from "./magic/spells";
 import { track } from "../services/telemetry";
+import { openMeet } from "../services/meet";
 
 export const LiveStreamAndGames = () => {
   const { 
@@ -25,7 +26,8 @@ export const LiveStreamAndGames = () => {
     totalTeamGroomScore, 
     submitQuizScore, 
     registeredUser,
-    weddingDetails
+    weddingDetails,
+    gameSettings
   } = useWedding();
 
   const [activeTab, setActiveTab] = useState("games"); // "games" | "stream"
@@ -78,10 +80,12 @@ export const LiveStreamAndGames = () => {
   const handleSubmitQuiz = (event) => {
     const fromEl = event?.currentTarget;
     if (!selectedGame || !selectedGame.questions) return;
+    if (alreadyPlayed) return;
+    const perCorrect = Number(selectedGame.pointsPerCorrect) || 10;
     let scoreEarned = 0;
     selectedGame.questions.forEach((q, idx) => {
       if (selectedAnswer[idx] === q.correct) {
-        scoreEarned += 10;
+        scoreEarned += perCorrect;
       }
     });
 
@@ -178,6 +182,25 @@ export const LiveStreamAndGames = () => {
             </div>
           </div>
 
+          {/* Meet & Greet: scan other guests' QR codes for points */}
+          {registeredUser && (
+            <div className="rounded-3xl p-5 bg-slate-900/90 border border-[#D4AF37]/40 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4" data-testid="meet-card">
+              <div className="text-center sm:text-left">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#D4AF37] font-bold">Meet &amp; Greet</span>
+                <h3 className="font-playfair text-lg font-bold text-white">Scan a guest's QR code: +{gameSettings.meetPoints} points</h3>
+                <p className="text-xs text-slate-400">Once for each new person you meet. You've met {registeredUser.meets || 0} so far, and you have {registeredUser.score || 0} points.</p>
+              </div>
+              <div className="flex gap-2 flex-shrink-0">
+                <button type="button" onClick={() => openMeet("qr")} className="py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-bold flex items-center gap-1.5">
+                  <QrCode className="w-4 h-4" /> My QR
+                </button>
+                <button type="button" onClick={() => openMeet("scan")} className="py-2 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 text-slate-950 text-xs font-bold flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4" /> Scan a guest
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Games Grid & QR Scanner */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
@@ -206,7 +229,12 @@ export const LiveStreamAndGames = () => {
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
                         {g.category}
                       </span>
-                      <span className="text-[10px] text-slate-400 font-mono">+{g.pointsPerWin} Pts</span>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {(g.questions || []).length ? `${g.pointsPerCorrect ?? 10} pts / answer` : `+${g.pointsPerWin} pts`}
+                      </span>
+                      {(registeredUser?.completedRounds || []).includes(g.id) || (registeredUser?.awardedRounds || []).includes(g.id) ? (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-900/50 text-emerald-300 border border-emerald-700/50">Played</span>
+                      ) : null}
                       {g.status && g.status !== "Active" && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">{g.status}</span>
                       )}
@@ -251,22 +279,19 @@ export const LiveStreamAndGames = () => {
                   {/* Interactive Questions if available */}
                   {selectedGame.questions && selectedGame.questions.length > 0 ? (
                     <div className="space-y-4">
-                      {quizFinished ? (
+                      {alreadyPlayed && !quizFinished ? (
+                        <div className="p-6 rounded-2xl bg-slate-950/70 border border-slate-700 text-center space-y-2" data-testid="already-played">
+                          <div className="text-3xl">✅</div>
+                          <h5 className="font-playfair text-xl font-bold text-white">You've played this game</h5>
+                          <p className="text-xs text-slate-300">Every guest can play each game once. Try another game, or meet more guests to earn points!</p>
+                        </div>
+                      ) : quizFinished ? (
                         <div className="p-6 rounded-2xl bg-emerald-950/40 border border-emerald-500/50 text-center space-y-2">
                           <div className="text-3xl text-emerald-400">🎉</div>
                           <h5 className="font-playfair text-xl font-bold text-white">Challenge Completed!</h5>
                           <p className="text-xs text-slate-300">
-                            Your points have been recorded in the live scoreboard!
+                            Your points have been recorded in the live scoreboard! Each game can be played once.
                           </p>
-                          <button
-                            onClick={() => {
-                              setSelectedAnswer({});
-                              setQuizFinished(false);
-                            }}
-                            className="mt-3 py-1.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-white"
-                          >
-                            Play Again
-                          </button>
                         </div>
                       ) : (
                         <div className="space-y-4">
@@ -295,11 +320,9 @@ export const LiveStreamAndGames = () => {
                             </div>
                           ))}
 
-                          {alreadyPlayed && (
-                            <p className="text-[11px] text-amber-200/80 text-center">
-                              You have already played this round. You can answer again for fun, but only your first score counts.
-                            </p>
-                          )}
+                          <p className="text-[11px] text-amber-200/80 text-center">
+                            You get one try: {Number(selectedGame.pointsPerCorrect) || 10} points for every correct answer.
+                          </p>
                           <button
                             onClick={handleSubmitQuiz}
                             className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 text-slate-950 font-bold text-xs shadow-md cursor-pointer hover:opacity-95"

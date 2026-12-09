@@ -203,7 +203,7 @@ export const UserMasterManager = () => {
           <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-emerald-900/40">
             <span className="text-[10px] uppercase font-bold text-emerald-400 block mb-1">Guest Accounts</span>
             <div className="font-mono text-2xl font-bold text-emerald-300">
-              {users.filter((u) => u.role === "user").length}
+              {users.filter((u) => u.role !== "admin" && u.role !== "gamemaster").length}
             </div>
           </div>
         </div>
@@ -264,12 +264,14 @@ export const UserMasterManager = () => {
                       className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
                         u.role === "admin"
                           ? "bg-amber-950 text-amber-300 border-amber-500/50"
+                          : u.role === "gamemaster"
+                          ? "bg-purple-950 text-purple-300 border-purple-500/50"
                           : u.side === "bride"
                           ? "bg-emerald-950 text-emerald-300 border-emerald-500/50"
                           : "bg-blue-950 text-cyan-300 border-blue-500/50"
                       }`}
                     >
-                      {u.role === "admin" ? "Admin" : u.side === "bride" ? "Bride Guest" : "Groom Guest"}
+                      {u.role === "admin" ? "Admin" : u.role === "gamemaster" ? "Game master" : u.side === "bride" ? "Bride Guest" : "Groom Guest"}
                     </span>
                   </td>
 
@@ -392,6 +394,7 @@ export const UserMasterManager = () => {
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
                   >
                     <option value="guest">User (Guest)</option>
+                    <option value="gamemaster">Game master (awards points only)</option>
                     <option value="admin">Administrator (Full Access)</option>
                   </select>
                 </div>

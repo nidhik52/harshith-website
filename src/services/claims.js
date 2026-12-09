@@ -15,7 +15,9 @@ export const ensureMemberClaims = async (fb, { expectedRole } = {}) => {
   const user = fb?.auth?.currentUser;
   if (!user || !fb.functions) return null;
   const before = await user.getIdTokenResult();
-  if (before.claims.member === true && (!expectedRole || before.claims.role === expectedRole)) return before.claims;
+  // Tokens only know "admin" and "guest"; game masters carry "guest".
+  const tokenRole = expectedRole ? (expectedRole === "admin" ? "admin" : "guest") : null;
+  if (before.claims.member === true && (!tokenRole || before.claims.role === tokenRole)) return before.claims;
   await callSync(fb, {});
   const after = await user.getIdTokenResult(true);
   return after.claims;

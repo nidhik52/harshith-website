@@ -15,12 +15,12 @@ const MONO = '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
 /** Guests whose password the site knows (admins never), sorted by name. */
 export const cardGuests = (users) =>
   users
-    .filter((u) => u.role !== "admin" && u.username && u.password)
+    .filter((u) => u.role !== "admin" && u.role !== "gamemaster" && u.username && u.password)
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
 /** Guests who chose their own password (the site can't show it), so they are left off the images. */
 export const guestsWithOwnPassword = (users) =>
-  users.filter((u) => u.role !== "admin" && u.username && !u.password).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  users.filter((u) => u.role !== "admin" && u.role !== "gamemaster" && u.username && !u.password).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
 /** Guests split into sheets of ROWS_PER_SHEET. */
 export const loginSheets = (users) => {

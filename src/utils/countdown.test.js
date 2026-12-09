@@ -22,7 +22,9 @@ describe("game editor validation", () => {
   });
   it("requires a title and sensible points", () => {
     expect(validateGameDraft({ ...base, title: " " })).toMatch(/title/);
-    expect(validateGameDraft({ ...base, pointsPerWin: 500 })).toMatch(/between 1 and 100/);
+    expect(validateGameDraft({ ...base, pointsPerWin: 500 })).toBeNull();
+    expect(validateGameDraft({ ...base, pointsPerWin: 501 })).toMatch(/between 1 and 500/);
+    expect(validateGameDraft({ ...base, pointsPerWin: 0 })).toMatch(/between 1 and 500/);
   });
   it("checks each question has text, two answers and a valid correct answer", () => {
     const q = { q: "Where did they meet?", options: ["Bengaluru", "Mumbai", "", ""], correct: 0 };
@@ -30,5 +32,9 @@ describe("game editor validation", () => {
     expect(validateGameDraft({ ...base, questions: [{ ...q, q: "" }] })).toMatch(/Question 1 needs some text/);
     expect(validateGameDraft({ ...base, questions: [{ ...q, options: ["Only one", "", "", ""] }] })).toMatch(/two answers/);
     expect(validateGameDraft({ ...base, questions: [{ ...q, correct: 3 }] })).toMatch(/correct/);
+    // Custom points per correct answer: 1 to 100.
+    expect(validateGameDraft({ ...base, pointsPerCorrect: 25, questions: [q] })).toBeNull();
+    expect(validateGameDraft({ ...base, pointsPerCorrect: 0, questions: [q] })).toMatch(/per correct answer/);
+    expect(validateGameDraft({ ...base, pointsPerCorrect: 101, questions: [q] })).toMatch(/per correct answer/);
   });
 });

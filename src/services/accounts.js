@@ -35,7 +35,7 @@ export const generatePassword = () => {
   return `vivah${100000 + (bytes[0] % 900000)}`;
 };
 
-export const avatarFor = (role, side) => (role === "admin" ? "👑" : side === "bride" ? "🌿" : "🌊");
+export const avatarFor = (role, side) => (role === "admin" ? "👑" : role === "gamemaster" ? "🏆" : side === "bride" ? "🌿" : "🌊");
 
 const friendlyAuthError = (error) => {
   switch (error?.code) {
@@ -61,7 +61,7 @@ export const createMemberAccount = async (db, input, createdBy) => {
 
   const username = normalizeUsername(input.username);
   const password = String(input.password).trim();
-  const role = input.role === "admin" ? "admin" : "guest";
+  const role = ["admin", "gamemaster"].includes(input.role) ? input.role : "guest";
   const side = ["bride", "groom", "both"].includes(input.side) ? input.side : "both";
 
   const secondary = initializeApp(FIREBASE_CONFIG, `account-creator-${Date.now()}-${Math.random()}`);

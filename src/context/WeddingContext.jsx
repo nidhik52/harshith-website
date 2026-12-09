@@ -11,7 +11,8 @@ import {
   THEMES_DATA,
   INITIAL_EVENTS,
   INITIAL_GAME_ROUNDS,
-  INITIAL_PHOTOS
+  INITIAL_PHOTOS,
+  WEDDING_TRIVIA_ROUND
 } from "../data/mockData";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { getFirebase, isFirebaseConfigured, toAuthEmail, usernameFromEmail } from "../services/firebase";
@@ -33,6 +34,7 @@ import {
   addTeamBonus,
   awardPlayerPoints as awardPlayerPointsDb,
   submitQuizResult,
+  saveGameSettings as saveGameSettingsDb,
   ensureGuestPlayer,
   getMember,
   writeInChunks
@@ -56,6 +58,7 @@ import {
   deletePhotoRecord
 } from "../services/photoService";
 import { readLegacyData, seedDefaults } from "../services/migration";
+import { fetchMyMeetCode, claimMeetCode, meetPointsFrom } from "../services/meet";
 
 const WeddingContext = createContext(null);
 
@@ -145,6 +148,7 @@ export const WeddingProvider = ({ children }) => {
   const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
 
   const isAdmin = currentUser?.role === "admin";
+  const isGameMaster = currentUser?.role === "gamemaster";
 
   // ---------- Notifications ----------
   // Evanesco: mark as leaving so the toast can dissolve before it's removed.
@@ -233,7 +237,7 @@ export const WeddingProvider = ({ children }) => {
         setAuthStatus("ready");
         // Warm up photo-upload permissions in the background (see services/claims.js).
         ensureMemberClaims(fb, { expectedRole: profile.role }).catch((error) => console.warn("Membership claims not synced", error));
-        if (profile.role !== "admin") {
+        if (profile.role === "guest" || !profile.role) {
           ensureGuestPlayer(fb.db, profile).catch((error) => console.warn("Player profile not created", error));
         }
       } catch (error) {
@@ -394,9 +398,10 @@ export const WeddingProvider = ({ children }) => {
   const teamBonuses = site[SITE_DOCS.teamBonuses] || { groom: 50, bride: 40 };
 
   const registeredUser = useMemo(
-    () => (currentUser && !isAdmin ? players.find((p) => p.id === currentUser.uid) || null : null),
-    [players, currentUser, isAdmin]
+    () => (currentUser && !isAdmin && !isGameMaster ? players.find((p) => p.id === currentUser.uid) || null : null),
+    [players, currentUser, isAdmin, isGameMaster]
   );
+  const gameSettings = useMemo(() => ({ meetPoints: meetPointsFrom(site[SITE_DOCS.games]) }), [site]);
 
   const users = useMemo(() => {
     const secrets = new Map(memberSecrets.map((s) => [s.id, s]));
@@ -470,6 +475,42 @@ export const WeddingProvider = ({ children }) => {
     });
   }, [currentUser?.role, currentUser?.uid, db, dataLoading, isSeeded, site, dbPhotos, dbEvents]);
 
+  // One-time content addition: the 10-question wedding trivia game. Added once
+  // when an admin is signed in; the marker stops it returning if deleted.
+  const triviaAdded = useRef(false);
+  useEffect(() => {
+    if (triviaAdded.current || currentUser?.role !== "admin" || !db || dataLoading || !isSeeded) return;
+    if (site[SITE_DOCS.meta]?.weddingTriviaAdded) return;
+    triviaAdded.current = true;
+    (async () => {
+      if (!dbRounds.some((r) => r.id === WEDDING_TRIVIA_ROUND.id)) {
+        const { id, ...fields } = WEDDING_TRIVIA_ROUND;
+        await upsertDoc(db, COL.gameRounds, id, { ...fields, qrCodeData: `${window.location.origin}/#fun-and-joy`, order: Date.now() });
+      }
+      await setDoc(doc(db, COL.site, SITE_DOCS.meta), { weddingTriviaAdded: true }, { merge: true });
+    })().catch((error) => {
+      triviaAdded.current = false;
+      console.warn("Trivia game not added", error);
+    });
+  }, [currentUser?.role, db, dataLoading, isSeeded, site, dbRounds]);
+
+  // Every guest is on the scoreboard, even before their first sign-in, so game
+  // masters can score anyone. Done in the background when an admin is signed in.
+  const playersEnsured = useRef(false);
+  useEffect(() => {
+    if (playersEnsured.current || currentUser?.role !== "admin" || !db || dataLoading || !members.length) return;
+    const have = new Set(players.map((p) => p.id));
+    const missing = members.filter((m) => (m.role === "guest" || !m.role) && !have.has(m.id));
+    playersEnsured.current = true;
+    if (!missing.length) return;
+    (async () => {
+      for (const m of missing) await ensureGuestPlayer(db, { ...m, uid: m.id });
+    })().catch((error) => {
+      playersEnsured.current = false;
+      console.warn("Scoreboard entries not created", error);
+    });
+  }, [currentUser?.role, db, dataLoading, members, players]);
+
   const updateEvent = (id, fields) => {
     const { id: _id, createdAtMs: _c, ...rest } = fields;
     return guard(() => upsertDoc(db, COL.events, id, rest), { success: "Event updated." });
@@ -508,16 +549,37 @@ export const WeddingProvider = ({ children }) => {
   };
 
   // ---------- Games ----------
-  const awardPlayerPoints = (playerId, points) => guard(() => awardPlayerPointsDb(db, playerId, points));
+  // On-site games: a game master (or admin) scores each player once per game.
+  const awardPlayerPoints = (playerId, points, roundId) => {
+    const player = players.find((p) => p.id === playerId);
+    if (roundId && (player?.awardedRounds || []).includes(roundId)) {
+      notify(`${player?.name || "This player"} has already played this game.`, "info");
+      return Promise.resolve(false);
+    }
+    return guard(
+      async () => {
+        await awardPlayerPointsDb(db, playerId, points, roundId);
+        return true;
+      },
+      { rethrow: false }
+    );
+  };
 
+  // Quizzes: each guest plays each game once; their first result counts.
   const submitQuizScore = (roundId, points) => {
     if (!registeredUser) return Promise.resolve();
     if ((registeredUser.completedRounds || []).includes(roundId)) {
-      notify("You've already played this round – your first score counts.", "info");
+      notify("You've already played this game.", "info");
       return Promise.resolve();
     }
     return guard(() => submitQuizResult(db, currentUser.uid, roundId, points), { success: `+${points} points recorded!` });
   };
+
+  // Meet & Greet QR codes (scored by Cloud Functions).
+  const getMyMeetCode = () => fetchMyMeetCode(fb);
+  const claimMeet = (code) => claimMeetCode(fb, code);
+  const saveGameSettings = (settings) =>
+    guard(() => saveGameSettingsDb(db, { meetPoints: meetPointsFrom(settings) }), { success: "Game settings saved." });
 
   const awardTeamPoints = (side, points) => guard(() => addTeamBonus(db, side, points));
 
@@ -538,7 +600,8 @@ export const WeddingProvider = ({ children }) => {
     title: String(round.title || "").trim().slice(0, 140),
     category: round.category || "Interactive Challenge",
     desc: String(round.desc || "").trim().slice(0, 1000),
-    pointsPerWin: Math.min(100, Math.max(1, Number(round.pointsPerWin) || 20)),
+    pointsPerWin: Math.min(500, Math.max(1, Math.round(Number(round.pointsPerWin)) || 20)),
+    pointsPerCorrect: Math.min(100, Math.max(1, Math.round(Number(round.pointsPerCorrect)) || 10)),
     status: ["Active", "Upcoming", "Completed"].includes(round.status) ? round.status : "Upcoming",
     questions: normalizeQuestions(round.questions)
   });
@@ -762,6 +825,7 @@ export const WeddingProvider = ({ children }) => {
     themeData: THEMES_DATA[activeTheme] || THEMES_DATA.coastal,
     currentUser,
     isAdmin,
+    isGameMaster,
     login,
     logout,
     registerGuest,
@@ -776,6 +840,10 @@ export const WeddingProvider = ({ children }) => {
     awardPlayerPoints,
     submitQuizScore,
     awardTeamPoints,
+    gameSettings,
+    saveGameSettings,
+    getMyMeetCode,
+    claimMeet,
     events,
     setEvents,
     updateEvent,

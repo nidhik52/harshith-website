@@ -23,7 +23,7 @@ export const loginMessage = (u, portalUrl, couple) =>
  */
 export const buildLoginsCsv = (users, { portalUrl, couple }) => {
   const guests = users
-    .filter((u) => u.role !== "admin" && u.username)
+    .filter((u) => u.role !== "admin" && u.role !== "gamemaster" && u.username)
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const header = ["Name", "Username", "Password", "Side", "Phone", "Website", "Message"];
   const rows = guests.map((u) => [

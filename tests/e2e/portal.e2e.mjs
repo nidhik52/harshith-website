@@ -514,7 +514,7 @@ const main = async () => {
       await admin.getByRole("button", { name: /^edit /i }).first().click();
       await admin.locator("#game-title").fill(newTitle);
       await admin.getByRole("button", { name: /add question/i }).click();
-      const qCount = await admin.locator("fieldset").count();
+      const qCount = await admin.locator('input[aria-label^="Question "]:not([aria-label*="answer"])').count();
       await admin.getByLabel(`Question ${qCount}`, { exact: true }).fill("Which river flows through Dandeli?");
       await admin.getByLabel(`Question ${qCount} answer 1`).fill("Kali");
       await admin.getByLabel(`Question ${qCount} answer 2`).fill("Kaveri");
@@ -554,6 +554,122 @@ const main = async () => {
       await guest.locator("#gallery").waitFor({ timeout: 20000 });
       await showCategory(guest, "Pre Wedding");
       await guest.getByRole("heading", { name: photoTitle }).waitFor({ timeout: 20000 });
+    });
+
+    const pillScore = async (page) => Number((await page.getByTestId("my-points").textContent()).replace(/\D+/g, ""));
+
+    await step("each game can be played once; running points show in the top bar; the 10-question trivia is live", async () => {
+      const fun = guest.locator("#fun-and-joy");
+      await fun.scrollIntoViewIfNeeded();
+      await fun.getByTestId("already-played").waitFor({ timeout: 20000 });
+      assert.equal(await fun.getByRole("button", { name: /submit answers/i }).count(), 0, "a played game cannot be submitted again");
+      assert.ok((await pillScore(guest)) >= 10, "the quiz points show in the top bar");
+      // Added once by the admin session: ten questions, 10 points each.
+      await fun.getByRole("heading", { name: /shubha vivaha trivia/i }).first().click();
+      assert.equal(await fun.locator("span", { hasText: /^Q\d+:/ }).count(), 10);
+      await fun.getByText(/one try: 10 points for every correct answer/i).waitFor();
+    });
+
+    // Creates a login in User Master (admin is in the Admin Suite).
+    const createLogin = async ({ name, username, password, role }) => {
+      await admin.getByRole("button", { name: /user master/i }).click();
+      await admin.getByRole("button", { name: /create user account/i }).click();
+      await admin.getByPlaceholder("e.g. Suresh Nayak").fill(name);
+      await admin.getByPlaceholder("e.g. guest_suresh").fill(username);
+      await admin.getByPlaceholder("e.g. vivah2026").fill(password);
+      if (role) await admin.locator("select").filter({ has: admin.locator('option[value="gamemaster"]') }).selectOption(role);
+      await admin.getByRole("button", { name: /^create user$/i }).click();
+      await admin.getByText(new RegExp(`login created for ${name}`, "i")).waitFor({ timeout: 20000 });
+    };
+    const FRIEND = { name: "E2E Friend", username: "friend_e2e", password: "vivah-friend-1" };
+    const GM = { name: "E2E Game Master", username: "gm_e2e", password: "vivah-gm-1" };
+
+    await step("admin customises points: Meet & Greet points and points per correct answer", async () => {
+      await admin.getByRole("button", { name: /admin suite/i }).click();
+      await admin.getByRole("button", { name: /games, qr/i }).click();
+      await admin.locator("#meet-points").fill("7");
+      await admin.getByRole("button", { name: /^save$/i }).first().click();
+      await admin.getByText(/game settings saved/i).waitFor({ timeout: 20000 });
+      await admin.getByRole("button", { name: /^edit /i }).first().click();
+      await admin.getByText(/point allocation/i).waitFor();
+      assert.equal(await admin.locator("#game-points-correct").inputValue(), "10");
+      await admin.getByRole("button", { name: /cancel/i }).click();
+      await createLogin(FRIEND);
+      await createLogin({ ...GM, role: "gamemaster" });
+      await admin.getByRole("cell", { name: GM.username }).waitFor();
+      await admin.getByText("Game master", { exact: true }).first().waitFor();
+    });
+
+    const friendCtx = await browser.newContext({ viewport: { width: 1200, height: 860 } });
+    const friend = await friendCtx.newPage();
+    watch(friend, "friend");
+
+    await step("Meet & Greet: scanning another guest's QR gives points once and names them; repeats ask to meet more people", async () => {
+      await signIn(friend, FRIEND.username, FRIEND.password);
+      await friend.getByTestId("my-points").click();
+      const dialog = friend.getByRole("dialog", { name: /meet and greet/i });
+      const friendCode = (await dialog.getByTestId("my-meet-code").textContent({ timeout: 30000 })).trim();
+      assert.match(friendCode, /^[A-Z2-9]{10}$/);
+      await dialog.getByTestId("my-meet-qr").locator("img").waitFor();
+      await dialog.getByRole("button", { name: "Close" }).click();
+
+      // The guest scans the friend's code (camera or typed code).
+      const before = await pillScore(guest);
+      await guest.getByTestId("my-points").click();
+      const gd = guest.getByRole("dialog", { name: /meet and greet/i });
+      await gd.getByRole("tab", { name: /scan a guest/i }).click();
+      await gd.getByLabel(/type a guest's code/i).fill(friendCode);
+      await gd.getByRole("button", { name: /^check$/i }).click();
+      await gd.getByTestId("meet-result").getByText("You met E2E Friend!").waitFor({ timeout: 30000 });
+      await gd.getByText("+7 points added to your score.").waitFor();
+      await guest.waitForFunction((n) => Number(document.querySelector('[data-testid="my-points"]').textContent.replace(/\D+/g, "")) === n + 7, before, { timeout: 20000 });
+      // Same person again: no points, and a nudge to meet more people.
+      await gd.getByRole("button", { name: /scan another guest/i }).click();
+      await gd.getByLabel(/type a guest's code/i).fill(friendCode);
+      await gd.getByRole("button", { name: /^check$/i }).click();
+      await gd.getByText("You've already met E2E Friend.").waitFor({ timeout: 30000 });
+      await gd.getByText("Please get to know more people!").waitFor();
+      assert.equal(await pillScore(guest), before + 7);
+      await gd.getByRole("button", { name: "Close" }).click();
+
+      // Opening a guest's QR link with the phone camera (?meet=CODE) claims it too.
+      await guest.getByTestId("my-points").click();
+      const guestCode = (await guest.getByTestId("my-meet-code").textContent({ timeout: 30000 })).trim();
+      await guest.getByRole("dialog", { name: /meet and greet/i }).getByRole("button", { name: "Close" }).click();
+      await friend.goto(`${BASE}/?meet=${guestCode}`);
+      await friend.getByTestId("meet-result").getByText("You met E2E Guest!").waitFor({ timeout: 30000 });
+      assert.ok(!friend.url().includes("meet="), "the code is removed from the address");
+      await friend.waitForFunction(() => Number(document.querySelector('[data-testid="my-points"]').textContent.replace(/\D+/g, "")) === 7, null, { timeout: 20000 });
+    });
+
+    await step("game master login: only the points console; scores each player once per on-site game", async () => {
+      const gmCtx = await browser.newContext({ viewport: { width: 420, height: 860 } });
+      const gm = await gmCtx.newPage();
+      watch(gm, "gamemaster");
+      await signIn(gm, GM.username, GM.password);
+      await gm.getByRole("heading", { name: /game master/i }).waitFor({ timeout: 30000 });
+      assert.equal(await gm.locator("#gallery").count(), 0, "game masters see no portal");
+      assert.equal(await gm.getByRole("button", { name: /admin suite/i }).count(), 0);
+      const panel = gm.getByTestId("game-master-panel");
+      const tugValue = await panel.getByLabel("Game").locator("option", { hasText: /tug of war/i }).first().getAttribute("value");
+      await panel.getByLabel("Game").selectOption(tugValue);
+      await panel.getByLabel("Search players").fill("E2E Friend");
+      await panel.getByRole("button", { name: /E2E Friend/ }).click();
+      await panel.getByLabel("Points to award").fill("50");
+      const before = await pillScore(friend);
+      await panel.getByRole("button", { name: /award 50 pts to e2e friend/i }).click();
+      await panel.getByRole("status").getByText(/\+50 points to E2E Friend/).waitFor({ timeout: 20000 });
+      await friend.waitForFunction((n) => Number(document.querySelector('[data-testid="my-points"]').textContent.replace(/\D+/g, "")) === n + 50, before, { timeout: 20000 });
+      // Played once: the same game can't be scored again for them.
+      await panel.getByLabel("Search players").fill("E2E Friend");
+      await panel.getByRole("button", { name: /E2E Friend/ }).click();
+      await panel.getByRole("button", { name: /e2e friend already played/i }).waitFor();
+      assert.ok(await panel.getByRole("button", { name: /e2e friend already played/i }).isDisabled());
+      await gm.screenshot({ path: join(SHOTS, "30-game-master.png") });
+      await gmCtx.close();
+      await friendCtx.close();
+      await admin.getByRole("button", { name: /view portal/i }).click();
+      await admin.locator("#gallery").waitFor();
     });
 
     await step("story shows Read more and expands / collapses", async () => {

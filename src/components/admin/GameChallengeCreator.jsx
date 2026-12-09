@@ -14,8 +14,9 @@ import {
   Share2,
   Pencil
 } from "lucide-react";
-import confetti from "canvas-confetti";
 import { GameEditorModal } from "./GameEditorModal";
+import { GameSettingsCard } from "./GameSettingsCard";
+import { GameMasterPanel } from "../games/GameMasterPanel";
 
 export const GameChallengeCreator = () => {
   const { 
@@ -23,9 +24,6 @@ export const GameChallengeCreator = () => {
     addGameRound, 
     updateGameRound,
     deleteGameRound, 
-    awardTeamPoints, 
-    awardPlayerPoints, 
-    players,
     totalTeamBrideScore,
     totalTeamGroomScore,
     teamBonuses
@@ -34,31 +32,7 @@ export const GameChallengeCreator = () => {
   // null = closed, "new" = creating, otherwise the game being edited
   const [editingGame, setEditingGame] = useState(null);
   const [selectedQrGame, setSelectedQrGame] = useState(null);
-  const [teamPointSide, setTeamPointSide] = useState("groom");
-  const [teamPointAmount, setTeamPointAmount] = useState(20);
-  const [selectedPlayerId, setSelectedPlayerId] = useState(players[0]?.id || "");
-  const [playerPointAmount, setPlayerPointAmount] = useState(15);
 
-  const handleAwardTeam = (e) => {
-    e.preventDefault();
-    awardTeamPoints(teamPointSide, Number(teamPointAmount));
-    confetti({
-      particleCount: 40,
-      spread: 50,
-      origin: { y: 0.6 }
-    });
-  };
-
-  const handleAwardPlayer = (e) => {
-    e.preventDefault();
-    if (!selectedPlayerId) return;
-    awardPlayerPoints(selectedPlayerId, Number(playerPointAmount));
-    confetti({
-      particleCount: 35,
-      spread: 45,
-      origin: { y: 0.6 }
-    });
-  };
 
   return (
     <div className="space-y-6">
@@ -139,7 +113,7 @@ export const GameChallengeCreator = () => {
                         {g.category}
                       </span>
                       <span className="text-[10px] font-mono text-amber-300 font-bold">
-                        +{g.pointsPerWin} Pts per win
+                        {(g.questions || []).length ? `${g.pointsPerCorrect ?? 10} pts per correct answer` : `+${g.pointsPerWin} pts per win`}
                       </span>
                     </div>
                     <h4 className="font-playfair text-base font-bold text-white">{g.title}</h4>
@@ -197,105 +171,10 @@ export const GameChallengeCreator = () => {
           </div>
         </div>
 
-        {/* Right Column: Point Management Console */}
+        {/* Right Column: points console (shared with game masters) and game settings */}
         <div className="lg:col-span-5 space-y-6">
-          
-          {/* Award Points to Team */}
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-4">
-            <h3 className="font-playfair text-base font-bold text-white flex items-center gap-2">
-              <Award className="w-4 h-4 text-amber-400" />
-              <span>Award Team Bonus Points</span>
-            </h3>
-
-            <form onSubmit={handleAwardTeam} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Target Team</label>
-                <select
-                  aria-label="Target team"
-                  value={teamPointSide}
-                  onChange={(e) => setTeamPointSide(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-amber-400 focus:outline-none"
-                >
-                  <option value="groom">Team Coastal (Groom)</option>
-                  <option value="bride">Team Forest (Bride)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Points to Award</label>
-                <div className="flex gap-2">
-                  {[10, 20, 30, 50].map((pts) => (
-                    <button
-                      key={pts}
-                      type="button"
-                      onClick={() => setTeamPointAmount(pts)}
-                      className={`flex-1 py-1.5 rounded-xl border font-mono font-bold text-xs ${
-                        teamPointAmount === pts
-                          ? "bg-amber-500 text-slate-950 border-amber-400"
-                          : "bg-slate-950 border-slate-700 text-slate-300"
-                      }`}
-                    >
-                      +{pts}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-bold text-xs shadow cursor-pointer mt-1"
-              >
-                Award Team Bonus
-              </button>
-            </form>
-          </div>
-
-          {/* Award Points to Individual Guest */}
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-4">
-            <h3 className="font-playfair text-base font-bold text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-cyan-400" />
-              <span>Award Individual Guest Points</span>
-            </h3>
-
-            <form onSubmit={handleAwardPlayer} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Select Guest Player</label>
-                <select
-                  aria-label="Guest player to award"
-                  value={selectedPlayerId}
-                  onChange={(e) => setSelectedPlayerId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-cyan-400 focus:outline-none"
-                >
-                  {players.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.side === "bride" ? "Forest" : "Coastal"}) • Current: {p.score} Pts
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Points to Award</label>
-                <input
-                  type="number"
-                  aria-label="Points to award the guest"
-                  min="5"
-                  max="100"
-                  value={playerPointAmount}
-                  onChange={(e) => setPlayerPointAmount(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono focus:border-cyan-400 focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-bold text-xs shadow cursor-pointer mt-1"
-              >
-                Award Player Points
-              </button>
-            </form>
-          </div>
-
+          <GameSettingsCard />
+          <GameMasterPanel />
         </div>
 
       </div>

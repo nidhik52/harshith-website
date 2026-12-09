@@ -75,3 +75,109 @@ export const syncMemberClaims = onCall(async (request) => {
   }
   return { member: Boolean(claims), role: claims?.role ?? null, changed };
 });
+
+// ---------- Meet & Greet QR points ----------
+// Every guest has a personal QR code (a random code, never their account id,
+// so codes cannot be guessed from the scoreboard). Scanning someone else's
+// code awards the scanner points once per person met. The award is made here,
+// on the server, so nobody can give themselves points from the browser.
+
+const MEET_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I
+const MEET_CODE_LENGTH = 10;
+const DEFAULT_MEET_POINTS = 5;
+
+const randomMeetCode = () => {
+  const bytes = new Uint8Array(MEET_CODE_LENGTH);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => MEET_CODE_ALPHABET[b % MEET_CODE_ALPHABET.length]).join("");
+};
+
+/** Pulls a meet code out of whatever the QR held: a portal link (?meet=CODE) or the bare code. */
+const parseMeetCode = (value) => {
+  const text = String(value || "").trim();
+  let code = text;
+  const match = /[?&]meet=([A-Za-z0-9]+)/.exec(text);
+  if (match) code = match[1];
+  code = code.toUpperCase();
+  return new RegExp(`^[${MEET_CODE_ALPHABET}]{${MEET_CODE_LENGTH}}$`).test(code) ? code : null;
+};
+
+const meetPoints = (settings) => {
+  const n = Math.round(Number(settings?.meetPoints));
+  return Number.isFinite(n) && n >= 1 && n <= 100 ? n : DEFAULT_MEET_POINTS;
+};
+
+const requireMember = async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
+  const snap = await db().doc(`members/${request.auth.uid}`).get();
+  if (!snap.exists) throw new HttpsError("permission-denied", "Only invited guests can play.");
+  return { uid: request.auth.uid, member: snap.data() };
+};
+
+/** myMeetCode(): the caller's personal QR code, created on first use. */
+export const myMeetCode = onCall(async (request) => {
+  const { uid } = await requireMember(request);
+  const codes = db().collection("meetCodes");
+  const existing = await codes.where("uid", "==", uid).limit(1).get();
+  if (!existing.empty) return { code: existing.docs[0].id };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = randomMeetCode();
+    try {
+      await codes.doc(code).create({ uid, createdAt: new Date() });
+      return { code };
+    } catch (error) {
+      if (error?.code !== 6) throw error; // 6 = ALREADY_EXISTS: try another code
+    }
+  }
+  throw new HttpsError("internal", "Could not create a QR code. Please try again.");
+});
+
+/**
+ * claimMeet({ code }) → { status, name, points, score }
+ * status: "awarded" | "already" (met before: no points) | "self" | "unknown" | "not-player"
+ */
+export const claimMeet = onCall(async (request) => {
+  const { uid, member } = await requireMember(request);
+  const code = parseMeetCode(request.data?.code);
+  if (!code) return { status: "unknown" };
+  if (member.role === "admin" || member.role === "gamemaster") return { status: "not-player" };
+
+  const store = db();
+  const codeSnap = await store.doc(`meetCodes/${code}`).get();
+  if (!codeSnap.exists) return { status: "unknown" };
+  const targetUid = codeSnap.get("uid");
+  if (targetUid === uid) return { status: "self" };
+  const targetSnap = await store.doc(`members/${targetUid}`).get();
+  if (!targetSnap.exists) return { status: "unknown" };
+  const name = String(targetSnap.get("name") || targetSnap.get("username") || "a guest");
+
+  const settingsSnap = await store.doc("site/games").get();
+  const points = meetPoints(settingsSnap.exists ? settingsSnap.data() : null);
+
+  return store.runTransaction(async (tx) => {
+    const meetRef = store.doc(`meets/${uid}_${targetUid}`);
+    const playerRef = store.doc(`players/${uid}`);
+    const [meetSnap, playerSnap] = await Promise.all([tx.get(meetRef), tx.get(playerRef)]);
+    const score = Number(playerSnap.exists ? playerSnap.get("score") : 0) || 0;
+    if (meetSnap.exists) return { status: "already", name, points: 0, score };
+
+    tx.create(meetRef, { scanner: uid, met: targetUid, points, at: new Date() });
+    if (playerSnap.exists) {
+      tx.update(playerRef, { score: score + points, meets: (Number(playerSnap.get("meets")) || 0) + 1, updatedAt: new Date() });
+    } else {
+      const side = member.side === "bride" ? "bride" : "groom";
+      tx.set(playerRef, {
+        ownerUid: uid,
+        name: String(member.name || member.username || "Guest").slice(0, 120),
+        side,
+        team: side === "bride" ? "Team Forest (Bride)" : "Team Coastal (Groom)",
+        city: member.city || (side === "bride" ? "Dandeli" : "Kundapura"),
+        score: points,
+        meets: 1,
+        completedRounds: [],
+        registeredAt: new Date().toISOString()
+      });
+    }
+    return { status: "awarded", name, points, score: score + points };
+  });
+});

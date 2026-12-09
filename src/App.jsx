@@ -29,6 +29,8 @@ import {
   Toaster
 } from "./components/system/StatusScreens";
 import { Phone } from "lucide-react";
+import { MeetAndGreetHost } from "./components/games/MeetAndGreet";
+import { GameMasterPage } from "./components/games/GameMasterPage";
 
 // Admin code is only downloaded by administrators.
 const AdminDashboard = lazy(() =>
@@ -78,6 +80,16 @@ function WeddingPortalContent() {
   }
 
   if (dataLoading) return <MagicLoader label="Gathering the memories…" />;
+
+  // Game masters only award points.
+  if (currentUser.role === "gamemaster") {
+    return (
+      <>
+        <GameMasterPage />
+        <Toaster />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#050e18] text-slate-100 flex flex-col transition-colors duration-500 selection:bg-[#D4AF37] selection:text-slate-950">
@@ -203,6 +215,7 @@ function WeddingPortalContent() {
       {!showAdmin && <GoldenSnitch />}
       {viewMode !== "admin" && <MobileBottomNav />}
       <MagicClickEffects />
+      <MeetAndGreetHost />
       <Toaster />
 
     </div>

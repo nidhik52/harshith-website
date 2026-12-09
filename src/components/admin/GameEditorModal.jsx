@@ -20,6 +20,7 @@ const toDraft = (game) => ({
   category: game?.category || "Trivia",
   desc: game?.desc || "",
   pointsPerWin: game?.pointsPerWin ?? 25,
+  pointsPerCorrect: game?.pointsPerCorrect ?? 10,
   status: game?.status || "Active",
   questions: (game?.questions || []).map((q) => ({
     q: q.q || "",
@@ -32,7 +33,11 @@ const toDraft = (game) => ({
 export const validateGameDraft = (draft) => {
   if (!draft.title.trim()) return "Please give the game a title.";
   const points = Number(draft.pointsPerWin);
-  if (!Number.isFinite(points) || points < 1 || points > 100) return "Points per win must be between 1 and 100.";
+  if (!Number.isFinite(points) || points < 1 || points > 500) return "Points for an on-site win must be between 1 and 500.";
+  const perCorrect = Number(draft.pointsPerCorrect ?? 10);
+  if (draft.questions.length && (!Number.isFinite(perCorrect) || perCorrect < 1 || perCorrect > 100)) {
+    return "Points per correct answer must be between 1 and 100.";
+  }
   for (let i = 0; i < draft.questions.length; i += 1) {
     const q = draft.questions[i];
     if (!q.q.trim()) return `Question ${i + 1} needs some text.`;
@@ -64,7 +69,7 @@ export const GameEditorModal = ({ game, onClose, onSave }) => {
     setSaving(true);
     setError("");
     try {
-      await onSave({ ...draft, pointsPerWin: Number(draft.pointsPerWin) });
+      await onSave({ ...draft, pointsPerWin: Number(draft.pointsPerWin), pointsPerCorrect: Number(draft.pointsPerCorrect) || 10 });
       onClose();
     } catch (err) {
       setError(err?.message || "Could not save the game.");
@@ -97,7 +102,7 @@ export const GameEditorModal = ({ game, onClose, onSave }) => {
             <input id="game-title" type="text" maxLength={140} value={draft.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Scavenger Hunt: Find the Hornbill" className={input} />
           </label>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block">
               <span className="block text-slate-300 font-semibold mb-1">Category</span>
               <select id="game-category" value={draft.category} onChange={(e) => set("category", e.target.value)} className={input}>
@@ -106,16 +111,32 @@ export const GameEditorModal = ({ game, onClose, onSave }) => {
               </select>
             </label>
             <label className="block">
-              <span className="block text-slate-300 font-semibold mb-1">Points per win</span>
-              <input id="game-points" type="number" min="1" max="100" value={draft.pointsPerWin} onChange={(e) => set("pointsPerWin", e.target.value)} className={`${input} font-mono`} />
-            </label>
-            <label className="block">
               <span className="block text-slate-300 font-semibold mb-1">Status</span>
               <select id="game-status" value={draft.status} onChange={(e) => set("status", e.target.value)} className={input}>
                 {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
           </div>
+
+          <fieldset className="p-3 rounded-2xl bg-slate-950 border border-amber-500/30 space-y-2">
+            <legend className="px-1 text-amber-200 font-semibold">Point allocation</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block">
+                <span className="block text-slate-300 font-semibold mb-1">Points per correct answer (quiz)</span>
+                <input id="game-points-correct" type="number" min="1" max="100" value={draft.pointsPerCorrect} onChange={(e) => set("pointsPerCorrect", e.target.value)} className={`${input} font-mono`} />
+              </label>
+              <label className="block">
+                <span className="block text-slate-300 font-semibold mb-1">Points for an on-site win</span>
+                <input id="game-points" type="number" min="1" max="500" value={draft.pointsPerWin} onChange={(e) => set("pointsPerWin", e.target.value)} className={`${input} font-mono`} />
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              {draft.questions.length
+                ? `Quiz: a guest scores up to ${draft.questions.length} × ${Number(draft.pointsPerCorrect) || 0} = ${draft.questions.length * (Number(draft.pointsPerCorrect) || 0)} points, once.`
+                : "On-site game: the game master gives this many points to each winner (they can change it per award)."}{" "}
+              Every guest can play each game only once.
+            </p>
+          </fieldset>
 
           <label className="block">
             <span className="block text-slate-300 font-semibold mb-1">Rules &amp; description</span>

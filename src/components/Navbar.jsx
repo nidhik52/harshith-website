@@ -13,11 +13,13 @@ import {
   LogOut, 
   ShieldCheck, 
   Eye,
-  BookOpen
+  BookOpen,
+  Star
 } from "lucide-react";
+import { openMeet } from "../services/meet";
 
 export const Navbar = ({ onOpenInviteCard }) => {
-  const { currentUser, logout, viewMode, setViewMode, weddingDetails } = useWedding();
+  const { currentUser, logout, viewMode, setViewMode, weddingDetails, registeredUser } = useWedding();
   const [activeItem, setActiveItem] = useState("our-definition");
 
   // Top Selection Icons: 7 essential sections in Guest / Portal mode (RSVP removed)
@@ -149,6 +151,20 @@ export const Navbar = ({ onOpenInviteCard }) => {
                 <span className="hidden sm:inline">{viewMode === "admin" ? "View Portal" : "Admin Suite"}</span>
               </button>
             )}
+            {registeredUser && viewMode !== "admin" && (
+              <button
+                type="button"
+                onClick={() => openMeet("qr")}
+                aria-label={`Your points: ${registeredUser.score || 0}. Open Meet and Greet`}
+                title="Your points · Meet & Greet QR"
+                data-testid="my-points"
+                className="py-2 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-[#D4AF37] to-amber-600 text-slate-950 text-xs font-bold flex items-center gap-1 shadow-sm whitespace-nowrap"
+              >
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <span className="font-mono">{registeredUser.score || 0}</span>
+                <span className="hidden sm:inline">pts</span>
+              </button>
+            )}
             <LumosButton />
             <button
               onClick={onOpenInviteCard}
@@ -163,7 +179,7 @@ export const Navbar = ({ onOpenInviteCard }) => {
                   {currentUser?.name}
                 </span>
                 <span className="text-[9px] text-amber-400/80 uppercase tracking-wider font-semibold">
-                  {currentUser?.role === "admin" ? "All Access" : "Guest"}
+                  {currentUser?.role === "admin" ? "All Access" : `Guest · ${registeredUser?.score || 0} pts`}
                 </span>
               </div>
               <button

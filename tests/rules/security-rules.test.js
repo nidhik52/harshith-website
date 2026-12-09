@@ -195,19 +195,43 @@ describe("guests", () => {
     await assertSucceeds(deleteDoc(doc(db, "photos/g1-photo")));
   });
 
-  it("can record exactly one quiz result per round for themselves, capped at 100 points", async () => {
+  it("can record one quiz result per game for themselves, capped by the game's points", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const q = { q: "?", options: ["a", "b"], correct: 0 };
+      await setDoc(doc(ctx.firestore(), "gameRounds/gm-trivia"), { title: "Trivia", questions: [q, q, q] }); // 3 × 10 default
+      await setDoc(doc(ctx.firestore(), "gameRounds/gm-rich"), { title: "Rich", questions: [q, q], pointsPerCorrect: 50 });
+    });
     const db = guest().firestore();
     const mine = doc(db, "players/guest1");
-    await assertSucceeds(updateDoc(mine, { score: increment(30), completedRounds: arrayUnion("gm-trivia") }));
-    // Same round again: completedRounds does not grow -> rejected.
-    await assertFails(updateDoc(mine, { score: increment(30), completedRounds: arrayUnion("gm-trivia") }));
-    // Too many points.
-    await assertFails(updateDoc(mine, { score: increment(500), completedRounds: arrayUnion("gm-2") }));
-    // Lowering the score / editing other fields.
-    await assertFails(updateDoc(mine, { score: 0, completedRounds: arrayUnion("gm-3") }));
+    await assertSucceeds(updateDoc(mine, { score: increment(30), completedRounds: arrayUnion("gm-trivia"), lastRound: "gm-trivia" }));
+    // The same game again: played once only.
+    await assertFails(updateDoc(mine, { score: increment(10), completedRounds: arrayUnion("gm-trivia"), lastRound: "gm-trivia" }));
+    // More than questions × points per correct answer.
+    await assertFails(updateDoc(mine, { score: increment(101), completedRounds: arrayUnion("gm-rich"), lastRound: "gm-rich" }));
+    // A game that doesn't exist, or no game named.
+    await assertFails(updateDoc(mine, { score: increment(5), completedRounds: arrayUnion("gm-none"), lastRound: "gm-none" }));
+    await assertFails(updateDoc(mine, { score: increment(5), completedRounds: arrayUnion("gm-rich") }));
+    // Custom points per correct answer are honoured.
+    await assertSucceeds(updateDoc(mine, { score: increment(100), completedRounds: arrayUnion("gm-rich"), lastRound: "gm-rich" }));
+    // Lowering the score / editing other fields / awarding on-site games.
     await assertFails(updateDoc(mine, { name: "Renamed" }));
+    await assertFails(updateDoc(mine, { score: increment(50), awardedRounds: arrayUnion("gm-trivia"), lastAward: "gm-trivia" }));
     // Someone else's player.
-    await assertFails(updateDoc(doc(db, "players/guest2"), { score: increment(10), completedRounds: arrayUnion("gm-trivia") }));
+    await assertFails(updateDoc(doc(db, "players/guest2"), { score: increment(10), completedRounds: arrayUnion("gm-trivia"), lastRound: "gm-trivia" }));
+  });
+
+  it("can never touch Meet & Greet codes or meets (Cloud Functions only)", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "meetCodes/ABCDEFGHJK"), { uid: "guest2" });
+      await setDoc(doc(ctx.firestore(), "meets/guest1_guest2"), { scanner: "guest1", met: "guest2" });
+    });
+    const db = guest().firestore();
+    await assertFails(getDoc(doc(db, "meetCodes/ABCDEFGHJK")));
+    await assertFails(getDocs(collection(db, "meetCodes")));
+    await assertFails(setDoc(doc(db, "meetCodes/ZZZZZZZZZZ"), { uid: "guest1" }));
+    await assertFails(getDoc(doc(db, "meets/guest1_guest2")));
+    await assertFails(setDoc(doc(db, "meets/guest1_guest3"), { scanner: "guest1", met: "guest3" }));
+    await assertFails(setDoc(doc(db, "site/games"), { meetPoints: 100 }));
   });
 
   it("can create only their own zero-score player profile", async () => {
@@ -217,6 +241,45 @@ describe("guests", () => {
     await assertFails(setDoc(doc(db, "players/guest1"), { ...base, score: 999 }));
     await assertFails(setDoc(doc(db, "players/someone-else"), { ...base }));
     await assertSucceeds(setDoc(doc(db, "players/guest1"), base));
+  });
+});
+
+describe("game masters", () => {
+  const gameMaster = () => env.authenticatedContext("gm1", { email: "gm1@guests.example", member: true, role: "guest" });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "members/gm1"), { name: "Game Master", role: "gamemaster", username: "gm1" });
+      await setDoc(doc(ctx.firestore(), "gameRounds/gm-tug"), { title: "Tug of War", pointsPerWin: 50 });
+      await setDoc(doc(ctx.firestore(), "site/teamBonuses"), { bride: 40, groom: 50 });
+    });
+  });
+
+  it("award points for an on-site game once per player", async () => {
+    const db = gameMaster().firestore();
+    const p = doc(db, "players/guest2");
+    await assertSucceeds(updateDoc(p, { score: increment(50), awardedRounds: arrayUnion("gm-tug"), lastAward: "gm-tug" }));
+    await assertFails(updateDoc(p, { score: increment(50), awardedRounds: arrayUnion("gm-tug"), lastAward: "gm-tug" }));
+    // Only real games, only adding points, nothing else.
+    await assertFails(updateDoc(doc(db, "players/guest1"), { score: increment(5), awardedRounds: arrayUnion("gm-none"), lastAward: "gm-none" }));
+    await assertFails(updateDoc(doc(db, "players/guest1"), { score: increment(-5), awardedRounds: arrayUnion("gm-tug"), lastAward: "gm-tug" }));
+    await assertFails(updateDoc(doc(db, "players/guest1"), { name: "Renamed" }));
+    await assertFails(deleteDoc(doc(db, "players/guest1")));
+  });
+
+  it("add team points but cannot take them away", async () => {
+    const db = gameMaster().firestore();
+    await assertSucceeds(updateDoc(doc(db, "site/teamBonuses"), { bride: increment(25) }));
+    await assertFails(updateDoc(doc(db, "site/teamBonuses"), { groom: 0 }));
+  });
+
+  it("cannot change content, accounts or private data", async () => {
+    const db = gameMaster().firestore();
+    await assertFails(setDoc(doc(db, "site/details"), { couple: "Hacked" }));
+    await assertFails(setDoc(doc(db, "gameRounds/gm-tug"), { title: "Mine", pointsPerWin: 500 }));
+    await assertFails(getDoc(doc(db, "memberSecrets/guest1")));
+    await assertFails(getDocs(collection(db, "invitees")));
+    await assertFails(setDoc(doc(db, "members/gm1"), { name: "GM", role: "admin" }));
+    await assertFails(setDoc(doc(db, "members/new"), { name: "New", role: "guest" }));
   });
 });
 
